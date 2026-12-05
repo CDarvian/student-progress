@@ -1,0 +1,12 @@
+Command: git merge origin/develop --no-edit
+Auto-merging docs/GIT_PROCESS.md
+CONFLICT (content): Merge conflict in docs/GIT_PROCESS.md
+Automatic merge failed; fix conflicts and then commit the result.
+Exit code: 1
+UU docs/GIT_PROCESS.md
+
+Parents before resolution:
+6688a2b6a1a5af829f3aa645f9f6548666ddaa1d
+6be41fd7865d92f69b92c4de6529b38db85ab598
+
+Resolution: preserve both pytest execution and diff inspection.
