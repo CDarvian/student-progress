@@ -1,0 +1,48 @@
+Table users {
+ id integer [pk]
+ login text [not null, unique]
+ full_name text [not null]
+ password_hash text [not null]
+ role text [not null, note: 'admin or teacher']
+}
+Table sessions {
+ token_hash text [pk]
+ user_id integer [not null, ref: > users.id]
+ expires_at real [not null]
+ csrf_token text [not null]
+}
+Table groups {
+ id integer [pk]
+ name text [not null, unique]
+}
+Table students {
+ id integer [pk]
+ full_name text [not null]
+ record_book text [not null, unique]
+ group_id integer [not null, ref: > groups.id]
+}
+Table subjects {
+ id integer [pk]
+ name text [not null]
+ semester integer [not null, note: '1..12']
+ group_id integer [not null, ref: > groups.id]
+ teacher_id integer [not null, ref: > users.id]
+ indexes { (name, semester, group_id) [unique] }
+}
+Table enrollments {
+ id integer [pk]
+ student_id integer [not null, ref: > students.id]
+ subject_id integer [not null, ref: > subjects.id]
+ indexes { (student_id, subject_id) [unique] }
+}
+Table grades {
+ id integer [pk]
+ enrollment_id integer [not null, ref: > enrollments.id]
+ assessment text [not null, note: 'exam, test, coursework']
+ value integer [not null, note: '2..5']
+ attempt integer [not null, note: '1..3']
+ graded_on text [not null]
+ comment text [not null]
+ author_id integer [not null, ref: > users.id]
+ indexes { (enrollment_id, assessment, attempt) [unique] }
+}

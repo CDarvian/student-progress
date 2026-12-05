@@ -5,7 +5,8 @@ from pathlib import Path
 
 @contextmanager
 def connect(path):
-    db = sqlite3.connect(path, timeout=10)
+    # A request owns one connection; FastAPI may move sequential steps between threads.
+    db = sqlite3.connect(path, timeout=10, check_same_thread=False)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys=ON")
     try:
