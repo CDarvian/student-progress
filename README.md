@@ -80,7 +80,7 @@ python scripts/check_repository.py
 - `app/static/` — адаптивный интерфейс без сборки и внешних ресурсов;
 - `tests/` — интеграционные проверки API.
 
-Документация: [ТЗ](docs/TECHNICAL_SPEC.md), [API](docs/API.md),
+Документация: [ТЗ](docs/TECHNICAL_SPEC.md), [ТЗ в Word](docs/TECHNICAL_SPEC.docx), [API](docs/API.md),
 [модель данных](docs/DATA_MODEL.md), [GitFlow](docs/GIT_PROCESS.md),
 [план защиты](docs/DEFENSE.md). Изменения проходят через `feature/* → develop → release/* → main`.
 
@@ -99,3 +99,5 @@ python -m scripts.seed_demo
 Создаёт группы, трёх студентов, дисциплины и пример успешной пересдачи. Повторный запуск
 не дублирует записи. У демонстрационного преподавателя случайный пароль; для входа
 создайте отдельного преподавателя через интерфейс. Для приёмки используйте администратора.
+
+Подтверждения коммитов, PR и конфликта: [EVIDENCE.md](docs/EVIDENCE.md).
