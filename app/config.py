@@ -22,6 +22,11 @@ class Settings:
             raise RuntimeError("Задайте ADMIN_PASSWORD длиной не менее 12 символов в .env")
         path = os.getenv("DATABASE_PATH", "./data/progress.sqlite3")
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        return cls(path, os.getenv("ADMIN_LOGIN", "admin"), password,
-                   os.getenv("COOKIE_SECURE", "false").lower() == "true",
-                   int(os.getenv("SESSION_HOURS", "8")), os.getenv("LOG_LEVEL", "INFO"))
+        return cls(
+            path,
+            os.getenv("ADMIN_LOGIN", "admin"),
+            password,
+            os.getenv("COOKIE_SECURE", "false").lower() == "true",
+            int(os.getenv("SESSION_HOURS", "8")),
+            os.getenv("LOG_LEVEL", "INFO"),
+        )
