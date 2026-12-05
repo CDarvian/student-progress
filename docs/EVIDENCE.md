@@ -16,7 +16,7 @@
 | Исправление мобильной сетки | [6b42855](https://github.com/CDarvian/student-progress/commit/6b42855) |
 | Просмотр изменений и CI | [PR #4, описание и комментарий самопроверки](https://github.com/CDarvian/student-progress/pull/4) |
 | Слияние в develop | [d86fc58](https://github.com/CDarvian/student-progress/commit/d86fc58) |
-| Подготовка выпуска | release/0.1.0 |
+| Подготовка выпуска | [PR #7: release/0.1.0 → main](https://github.com/CDarvian/student-progress/pull/7) |
 | Сдаваемая версия | [v0.1.0](https://github.com/CDarvian/student-progress/tree/v0.1.0) на main |
 
 Базовая система оформлена в [Issue #1](https://github.com/CDarvian/student-progress/issues/1)
@@ -46,7 +46,7 @@ git log --oneline --graph --all --decorate
 
 ## Проверки приложения
 
-Автоматические тесты проверяют: сессии и CSRF, роли, CRUD, внешние ключи, дубли,
+Набор из 17 автоматических тестов проверяет: сессии и CSRF, роли, CRUD, внешние ключи, дубли,
 группы при записи, последовательность и даты пересдач, предел попыток, сохранение данных,
 параллельные чтения, конкурирующую запись, расчёт ведомости, фильтры, отказ БД и повторный
 запуск загрузки демоданных. Команды и результаты доступны в GitHub Actions соответствующих PR.
