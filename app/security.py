@@ -17,4 +17,3 @@ def verify_password(password, stored):
 
 def token_hash(token):
     return hashlib.sha256(token.encode()).hexdigest()
-
