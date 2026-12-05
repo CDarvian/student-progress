@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ведомость — учёт успеваемости</title><link rel="stylesheet" href="/static/style.css"><script src="/static/app.js" defer></script></head>
+<body>
+<section id="login-screen" class="login-layout">
+ <div class="intro"><a class="brand" href="/">◫ <span>Ведомость</span></a><span class="eyebrow">УЧЕБНЫЙ ПРОЕКТ / 2026</span><h1>Учебный процесс.<br>В одной системе.</h1><p>Студенты, дисциплины и результаты —<br>от первой оценки до успешной пересдачи.</p><div class="intro-foot">УЧЁТ УСПЕВАЕМОСТИ СТУДЕНТОВ <span>v0.1.0</span></div></div>
+ <div class="login-panel"><div class="login-card"><span class="eyebrow">ЛИЧНЫЙ КАБИНЕТ</span><h2>Добро пожаловать</h2><p class="muted">Войдите, чтобы открыть учебный журнал.</p><form id="login-form"><label>Логин<input name="login" autocomplete="username" required placeholder="Ваш логин"></label><label>Пароль<input type="password" name="password" autocomplete="current-password" required placeholder="Введите пароль"></label><button class="primary" type="submit">Войти в систему <span>→</span></button><p id="login-error" role="alert" class="error"></p></form><p class="hint">Доступ предоставляется администратором.<br>Учебные данные доступны после входа.</p></div></div>
+</section>
+<div id="workspace" class="workspace" hidden>
+ <aside><a class="brand" href="/">◫ <span>Ведомость</span></a><p class="nav-label">РАБОЧЕЕ ПРОСТРАНСТВО</p><nav id="navigation"></nav><div class="sidebar-foot"><span class="status-dot"></span> Учебный журнал <small>Версия 0.1.0</small></div></aside>
+ <main><header><div class="breadcrumb">Учебный процесс <span>/</span> <b id="crumb">Обзор</b></div><div class="user"><span id="user-name"></span><button id="logout" class="quiet">Выйти ↗</button></div></header><div class="page"><div class="page-heading"><div><span class="eyebrow">УЧЁТ УСПЕВАЕМОСТИ</span><h1 id="page-title">Обзор</h1><p id="page-subtitle" class="muted"></p></div><button id="add-button" class="primary">＋ Добавить</button></div><div id="content"></div></div><footer>Ведомость <span>Лабораторная работа №1 · DevOps</span></footer></main>
+</div>
+<dialog id="editor"><form id="editor-form"><div class="dialog-heading"><h2 id="editor-title"></h2><button type="button" id="close-editor" class="quiet" aria-label="Закрыть">✕</button></div><div id="editor-fields"></div><p id="editor-error" class="error" role="alert"></p><div class="dialog-actions"><button id="cancel-editor" type="button" class="secondary">Отмена</button><button type="submit" class="primary">Сохранить</button></div></form></dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>
