@@ -6,7 +6,7 @@ import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from app import schemas
 from app.config import Settings
 from app.database import connect, initialize
+from app.reports import progress_report
 from app.security import hash_password, token_hash, verify_password
 from app.services import admin_only, check_subject_access, require_row, validate_record
 
@@ -193,6 +194,17 @@ def create_app(settings=None):
             "full_name": payload.full_name,
             "role": payload.role,
         }
+
+    @app.get("/api/reports/progress", tags=["reports"])
+    def report(
+        group_id: int | None = Query(default=None, gt=0),
+        semester: int | None = Query(default=None, ge=1, le=12),
+        user=Depends(current_user),
+        db=Depends(database),
+    ):
+        if group_id is not None:
+            require_row(db, "groups", group_id)
+        return progress_report(db, group_id, semester)
 
     def register_resource(table, model):
         def list_rows(user=Depends(current_user), db=Depends(database)):
