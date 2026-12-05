@@ -30,7 +30,7 @@ def test_cookie_csrf_logout_and_password_storage(admin):
     cfg = admin.app.state.settings
     with connect(cfg.database_path) as db:
         assert db.execute("SELECT password_hash FROM users").fetchone()[0] != cfg.admin_password
-    assert "HttpOnly" in admin.cookies.get("session", "") or admin.cookies.get("session")
+    assert admin.cookies.get("session")
     admin.headers.pop("X-CSRF-Token")
     assert admin.post("/api/groups", json={"name": "X"}).status_code == 403
     admin.headers["X-CSRF-Token"] = admin.get("/api/auth/me").json()["csrf_token"]
@@ -201,3 +201,47 @@ def test_parallel_duplicate_attempt(admin, records):
             pool.map(lambda _: admin.post("/api/grades", json=grade(records)), range(2))
         )
     assert sorted(r.status_code for r in responses) == [201, 409]
+
+
+def test_database_failure_has_safe_response(admin, tmp_path, caplog):
+    admin.app.state.settings.database_path = str(tmp_path / "missing" / "database.sqlite3")
+    with caplog.at_level(logging.INFO, logger="progress"):
+        health = admin.get("/api/health")
+        failed = admin.get("/api/students")
+    assert health.status_code == 503
+    assert health.json() == {"status": "error", "database": "error"}
+    assert failed.status_code == 500
+    assert failed.json()["detail"] == "Внутренняя ошибка"
+    assert failed.json()["request_id"] == failed.headers["X-Request-ID"]
+    assert "Traceback" not in failed.text
+    assert "unhandled_error" in caplog.text
+
+
+def test_demo_seed_is_repeatable(tmp_path):
+    from app.config import Settings
+    from scripts.seed_demo import seed
+
+    cfg = Settings(str(tmp_path / "demo.sqlite3"), "admin", "demo-admin-password")
+    seed(cfg)
+    with connect(cfg.database_path) as db:
+        before = {
+            table: db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            for table in ("users", "groups", "students", "subjects", "enrollments", "grades")
+        }
+    seed(cfg)
+    with connect(cfg.database_path) as db:
+        after = {
+            table: db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] for table in before
+        }
+        assert before == after
+        first = db.execute("SELECT enrollment_id FROM grades WHERE attempt=2").fetchone()[0]
+        db.execute("DELETE FROM grades WHERE enrollment_id=? AND attempt=2", (first,))
+        db.execute("UPDATE grades SET value=5 WHERE enrollment_id=?", (first,))
+    seed(cfg)
+    with connect(cfg.database_path) as db:
+        assert (
+            db.execute(
+                "SELECT COUNT(*) FROM grades WHERE enrollment_id=? AND attempt=2", (first,)
+            ).fetchone()[0]
+            == 0
+        )
