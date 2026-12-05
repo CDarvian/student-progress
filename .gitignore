@@ -16,3 +16,6 @@ data/
 .idea/
 .vscode/
 docs/rendered/
+
+# Temporary Microsoft Office lock files
+~$*
