@@ -182,3 +182,22 @@ def test_session_expiry(admin):
     with connect(admin.app.state.settings.database_path) as db:
         db.execute("UPDATE sessions SET expires_at=0")
     assert admin.get("/api/auth/me").status_code == 401
+
+
+def test_parallel_browser_reads(admin, records):
+    from concurrent.futures import ThreadPoolExecutor
+
+    paths = ["groups", "students", "subjects", "enrollments", "grades", "users"] * 5
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        responses = list(pool.map(lambda path: admin.get("/api/" + path), paths))
+    assert all(r.status_code == 200 for r in responses)
+
+
+def test_parallel_duplicate_attempt(admin, records):
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(
+            pool.map(lambda _: admin.post("/api/grades", json=grade(records)), range(2))
+        )
+    assert sorted(r.status_code for r in responses) == [201, 409]
