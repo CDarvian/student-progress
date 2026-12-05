@@ -74,7 +74,15 @@ def seed(settings):
                     teacher,
                 ),
             )
-        if entries:
+        if (
+            entries
+            and db.execute(
+                "SELECT value FROM grades WHERE enrollment_id=? "
+                "AND assessment='exam' AND attempt=1",
+                (entries[0][0],),
+            ).fetchone()[0]
+            == 2
+        ):
             db.execute(
                 "INSERT OR IGNORE INTO grades(enrollment_id,assessment,value,attempt,"
                 "graded_on,comment,author_id) VALUES(?,?,?,?,?,?,?)",

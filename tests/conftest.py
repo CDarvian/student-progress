@@ -16,6 +16,8 @@ def client(tmp_path):
 def admin(client):
     r = client.post("/api/auth/login", json={"login": "admin", "password": "test-password-12345"})
     assert r.status_code == 200
+    assert "httponly" in r.headers["set-cookie"].lower()
+    assert "samesite=strict" in r.headers["set-cookie"].lower()
     client.headers["X-CSRF-Token"] = r.json()["csrf_token"]
     return client
 
