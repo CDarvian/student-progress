@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -157,6 +158,22 @@ def request(url, payload=None, cookie=None):
         return json.loads(response.read()), response.headers
 
 
+def wait_ready(url):
+    # Existing Nginx may retain the old container IP until its 5s DNS TTL expires.
+    # This wait is only for deployment convergence; failover requests never retry here.
+    deadline = time.monotonic() + 30
+    while True:
+        try:
+            body, _ = request(url + "/api/health")
+            if body.get("database") == "ok":
+                return
+        except (urllib.error.URLError, TimeoutError):
+            pass
+        if time.monotonic() >= deadline:
+            raise RuntimeError("Proxy did not become ready within 30s after deployment")
+        time.sleep(1)
+
+
 def gate():
     if os.sys.flags.optimize:
         raise RuntimeError("Python optimization is forbidden: assertions must remain enabled")
@@ -188,6 +205,7 @@ def gate():
             stack.compose("build", "--pull", capture=False)
             stack.compose("up", "-d", "--wait", "--wait-timeout", "180", capture=False)
             url = stack.url()
+            wait_ready(url)
             passed("Linux build, healthy startup and migrations")
             for service in ("db", "app1", "app2", "nginx"):
                 state = stack.inspect(service)
@@ -249,14 +267,14 @@ def gate():
                 "up", "-d", "--force-recreate", "--wait", "--wait-timeout", "180", capture=False
             )
             url = stack.url()
-            request(url + "/api/health")
+            wait_ready(url)
             assert stack.snapshot() == before
             passed("All table data persists after container recreation")
             stack.env["APP_IMAGE_TAG"] = project + "-v2"
             stack.compose("build", "--no-cache", capture=False)
             stack.compose("up", "-d", "--wait", "--wait-timeout", "180", capture=False)
             url = stack.url()
-            request(url + "/api/health")
+            wait_ready(url)
             assert stack.inspect("app1")["Config"]["Image"].endswith("-v2")
             assert stack.snapshot() == before
             passed("Clean image rebuild, new image tag rollout and data persistence")
