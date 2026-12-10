@@ -1,0 +1,120 @@
+x-security: &security
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 128
+  restart: unless-stopped
+  stop_grace_period: 25s
+
+x-app: &app
+  <<: *security
+  image: progress-app:${APP_IMAGE_TAG:-lab4}
+  build:
+    context: ../..
+    dockerfile: lab3/containers/Dockerfile
+  user: '10001:10001'
+  read_only: true
+  tmpfs: ['/tmp:size=32m,mode=1777']
+  mem_limit: 256m
+  cpus: 0.5
+  networks: [backend]
+  environment: &app-env
+    PGHOST: db
+    PGDATABASE: progress
+    PGUSER: progress_app
+    PGPASSWORD: ${APP_DB_PASSWORD:?Run make container-init}
+    ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Run make container-init}
+    ADMIN_LOGIN: admin
+    COOKIE_SECURE: 'false'
+  healthcheck:
+    test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
+    interval: 5s
+    timeout: 3s
+    start_period: 10s
+    retries: 12
+  depends_on:
+    db: {condition: service_healthy}
+    migrate: {condition: service_completed_successfully}
+
+x-db: &db
+  <<: *security
+  image: postgres:16.16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+  user: '999:999'
+  read_only: true
+  tmpfs: ['/tmp:size=32m,mode=1777', '/var/run/postgresql:size=8m,uid=999,gid=999']
+  mem_limit: 512m
+  cpus: 1.0
+  networks: [backend]
+  environment:
+    POSTGRES_USER: progress_owner
+    POSTGRES_DB: progress
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run make container-init}
+    POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+  healthcheck:
+    test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+    interval: 5s
+    timeout: 3s
+    retries: 20
+    start_period: 10s
+
+services:
+  db:
+    <<: *db
+    volumes: [pgdata:/var/lib/postgresql/data]
+  migrate:
+    <<: *app
+    restart: 'no'
+    command: [python, -m, lab3.containers.runtime, migrate]
+    environment:
+      <<: *app-env
+      PGUSER: progress_owner
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Run make container-init}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Run make container-init}
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, python, -c, 'import os, psycopg; psycopg.connect(host="db", dbname="progress", user="progress_owner", password=os.environ["PGPASSWORD"], connect_timeout=2).close()']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  app1:
+    <<: *app
+    environment:
+      <<: *app-env
+      INSTANCE_ID: app1
+  app2:
+    <<: *app
+    environment:
+      <<: *app-env
+      INSTANCE_ID: app2
+  nginx:
+    <<: *security
+    image: nginxinc/nginx-unprivileged:1.28.0-alpine@sha256:c97ff0bf7cbae369953c6da1232ec14ad9f971d66360c5698db0856a4cd657a0
+    user: '101:101'
+    entrypoint: [nginx]
+    command: [-g, 'daemon off;']
+    read_only: true
+    tmpfs: ['/tmp:size=32m,mode=1777']
+    mem_limit: 64m
+    cpus: 0.25
+    networks: [frontend, backend]
+    ports: ['127.0.0.1:${HTTP_PORT:-8080}:8080']
+    volumes: ['./nginx.conf:/etc/nginx/nginx.conf:ro']
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:8080/api/health']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    depends_on:
+      app1: {condition: service_healthy}
+      app2: {condition: service_healthy}
+  db-restore:
+    <<: *db
+    profiles: [recovery]
+    volumes: [restoredata:/var/lib/postgresql/data]
+
+networks:
+  frontend: {}
+  backend: {internal: true}
+volumes:
+  pgdata: {}
+  restoredata: {}

@@ -34,3 +34,21 @@ verify:
 	$(MAKE) check
 	$(MAKE) test
 	$(MAKE) mutation
+
+# Laboratory 4: all container files and operational commands live in lab3.
+.PHONY: container-init container-policy container-check container-up container-down container-backup container-restore
+container-init:
+	$(PYTHON) -m lab3.containers.manage init
+container-policy:
+	$(PYTHON) -m lab3.containers.policy
+	$(PYTHON) -m unittest lab3.containers.test_policy
+container-check:
+	$(PYTHON) -m lab3.containers.manage check
+container-up:
+	$(PYTHON) -m lab3.containers.manage up
+container-down:
+	$(PYTHON) -m lab3.containers.manage down
+container-backup:
+	$(PYTHON) -m lab3.containers.manage backup --file "$(FILE)"
+container-restore:
+	$(PYTHON) -m lab3.containers.manage restore --file "$(FILE)"
