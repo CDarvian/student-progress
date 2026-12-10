@@ -110,25 +110,26 @@ python -m scripts.seed_demo
 не дублирует записи. Пароль демонстрационного преподавателя случайный; для входа
 преподавателем создайте отдельную запись в интерфейсе.
 
-## Проверки
+## Лабораторная работа №3 и проверки
 
-Интеграционные тесты используют отдельную PostgreSQL-БД, название которой заканчивается
-`_lab2_test`. Fixture удаляет её схему public и создаёт непривилегированную роль API.
-Задайте `TEST_DATABASE_URL` именно этой БД с правами администратора; рабочую БД указывать
-нельзя. Без переменной тесты пропускаются. Подробнее: [TESTING.md](lab2/docs/TESTING.md).
+[Lab 3](lab3/README.md): единый `make setup`, миграции Alembic, unit/DB-тесты,
+Ruff, Bandit, отчёты покрытия, резервное копирование и восстановление.
+[Подробная инструкция для защиты](lab3/docs/DEFENSE.md).
+Любое изменение должно пройти `make verify`; требуется отдельная одноразовая PostgreSQL-БД
+с именем `*_lab3_test` в `lab3/.env.test`. Без БД тесты завершаются ошибкой.
 
 ```bash
-python -m ruff check app tests scripts lab2/scripts run.py
-python -m ruff format --check app tests scripts lab2/scripts run.py
-python -m pytest -q
-node --check app/static/app.js
-for script in scripts/*.sh lab2/scripts/*.sh; do bash -n "$script"; done
-git diff --check
-python scripts/check_repository.py
+make setup
+make verify
+make run
 ```
 
-GitHub Actions использует временный PostgreSQL 16 и одноразовые тестовые реквизиты.
-Контейнер CI не участвует в развертывании на двух Linux-ВМ.
+Миграции выполняет владелец схемы через MIGRATION_DATABASE_URL, HTTP-процесс использует
+непривилегированный DATABASE_URL. В Lab 3 появилась возможность архивировать дисциплины
+без удаления истории; изменение оценок и новые записи на архивную дисциплину запрещены.
+Текущая схема управляется миграциями в lab3/migrations; app/schema.sql — исходная схема Lab 2.
+Историческую инструкцию Lab 2 воспроизводите по тегу v0.2.0, новую версию — по v0.3.0
+после принятия выпуска. Отчёты предыдущих лабораторных сохраняют исторический контекст.
 
 ## Структура и документы
 

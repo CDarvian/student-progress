@@ -1,10 +1,18 @@
 """Check tracked paths and merge markers before accepting a change."""
 
 import pathlib
-import subprocess
+import shutil
+
+# read-only git inventory, no shell; lab3/docs/QUALITY_POLICY.md
+import subprocess  # nosec B404
 import sys
 
-tracked = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
+git = shutil.which("git")
+if git is None:
+    raise SystemExit("git is required")
+# Resolved git, fixed read-only arguments.
+output = subprocess.check_output([git, "ls-files", "-z"])  # nosec B603
+tracked = output.decode().split("\0")
 errors = []
 for name in filter(None, tracked):
     p = pathlib.Path(name)

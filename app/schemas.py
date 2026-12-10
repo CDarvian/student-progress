@@ -34,6 +34,7 @@ class Student(Input):
 
 
 class Subject(Input):
+    archived: bool = Field(default=False, strict=True)
     name: Text
     semester: int = Field(ge=1, le=12, strict=True)
     group_id: Id

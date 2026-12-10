@@ -22,6 +22,7 @@ Table students {
  group_id integer [not null, ref: > groups.id]
 }
 Table subjects {
+ archived boolean [not null, default: false]
  id integer [pk, increment]
  name text [not null]
  semester integer [not null, note: '1..12']

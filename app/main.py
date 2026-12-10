@@ -10,6 +10,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from psycopg import sql
 
 from app import schemas
 from app.config import Settings
@@ -38,7 +39,7 @@ def create_app(settings=None):
         log.info("Application started")
         yield
 
-    app = FastAPI(title="Учёт успеваемости студентов", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="Учёт успеваемости студентов", version="0.3.0", lifespan=lifespan)
 
     def database():
         with connect(app.state.settings.database_url) as db:
@@ -111,7 +112,7 @@ def create_app(settings=None):
         try:
             with connect(app.state.settings.database_url) as db:
                 db.execute("SELECT 1").fetchone()
-            return {"status": "ok", "database": "ok", "version": "0.2.0"}
+            return {"status": "ok", "database": "ok", "version": "0.3.0"}
         except psycopg.Error:
             log.warning("Database health check failed")
             return JSONResponse({"status": "error", "database": "error"}, 503)
@@ -202,7 +203,12 @@ def create_app(settings=None):
 
     def register_resource(table, model):
         def list_rows(user=Depends(current_user), db=Depends(database)):
-            return [dict(r) for r in db.execute(f"SELECT * FROM {table} ORDER BY id DESC")]
+            return [
+                dict(r)
+                for r in db.execute(
+                    sql.SQL("SELECT * FROM {} ORDER BY id DESC").format(sql.Identifier(table))
+                )
+            ]
 
         def get_row(row_id: int, user=Depends(current_user), db=Depends(database)):
             return require_row(db, table, row_id)
@@ -213,17 +219,26 @@ def create_app(settings=None):
             if row_id:
                 require_row(db, table, row_id)
             data = payload.model_dump(mode="json")
+            if table == "subjects" and row_id and "archived" not in payload.model_fields_set:
+                data.pop("archived")
             validate_record(db, table, data, user, row_id)
             if table == "grades":
                 data["author_id"] = user["id"]
             if row_id:
-                columns = ",".join(f"{k}=%s" for k in data)
-                db.execute(f"UPDATE {table} SET {columns} WHERE id=%s", (*data.values(), row_id))
+                columns = sql.SQL(",").join(
+                    sql.SQL("{}=%s").format(sql.Identifier(k)) for k in data
+                )
+                db.execute(
+                    sql.SQL("UPDATE {} SET {} WHERE id=%s").format(sql.Identifier(table), columns),
+                    (*data.values(), row_id),
+                )
             else:
-                columns = ",".join(data)
-                marks = ",".join("%s" for _ in data)
+                columns = sql.SQL(",").join(map(sql.Identifier, data))
+                marks = sql.SQL(",").join(sql.Placeholder() for _ in data)
                 cursor = db.execute(
-                    f"INSERT INTO {table} ({columns}) VALUES ({marks}) RETURNING id",
+                    sql.SQL("INSERT INTO {} ({}) VALUES ({}) RETURNING id").format(
+                        sql.Identifier(table), columns, marks
+                    ),
                     tuple(data.values()),
                 )
                 row_id = cursor.fetchone()["id"]
@@ -251,7 +266,9 @@ def create_app(settings=None):
                     raise HTTPException(409, "Сначала удалите более позднюю попытку")
             else:
                 admin_only(user)
-            db.execute(f"DELETE FROM {table} WHERE id=%s", (row_id,))
+            db.execute(
+                sql.SQL("DELETE FROM {} WHERE id=%s").format(sql.Identifier(table)), (row_id,)
+            )
             log.info("record_deleted entity=%s id=%s actor_id=%s", table, row_id, user["id"])
             return Response(status_code=204)
 
