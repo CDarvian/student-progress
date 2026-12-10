@@ -1,0 +1,34 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Проверки исходников и ограничения проверки</title><style>
+body{font:17px/1.65 system-ui,sans-serif;color:#162334;background:#f3f5f8;margin:0}
+main{max-width:1000px;margin:24px auto;background:white;padding:36px;border-radius:12px}
+h1,h2,h3{line-height:1.25;scroll-margin-top:20px}h2{margin-top:2.2em}
+a{color:#155ac5}pre{background:#142334;color:#eef5ff;padding:18px;overflow:auto;border-radius:8px}
+code{font:14px/1.6 ui-monospace,monospace}p code,li code{background:#edf1f6;padding:2px 4px}
+table{border-collapse:collapse;width:100%;font-size:15px;display:block;overflow:auto}
+th,td{padding:10px 14px;border:1px solid #d7dfeb;text-align:left;vertical-align:top}
+th{background:#edf3fb}blockquote{border-left:4px solid #4481d2;margin-left:0;padding-left:18px}
+.toc{background:#f1f5fb;padding:18px 24px;border-radius:8px}
+@media(max-width:700px){main{margin:0;padding:20px}body{font-size:16px}}
+@media print{body{background:white}main{margin:0;padding:0}
+pre{white-space:pre-wrap}a{color:inherit}}
+</style><main><nav><a href="../README.html">Инструкция лабораторной работы 2</a></nav><div class="toc">
+<ul>
+<li><a href="#_1">Проверки исходников и ограничения проверки</a></li>
+</ul>
+</div>
+<h1 id="_1">Проверки исходников и ограничения проверки</h1>
+<p>Тесты выполняются на отдельной временной PostgreSQL-БД. Задайте TEST_DATABASE_URL привилегированного владельца выделенной БД с именем, заканчивающимся <code>_lab2_test</code>. Fixture <strong>удаляет public со всеми объектами внутри этой тестовой БД</strong>. Не указывайте рабочую БД. Без TEST_DATABASE_URL интеграционные тесты пропускаются; такой запуск не подтверждает перенос СУБД.</p>
+<pre><code class="language-bash">python -m pip install -r requirements-dev.txt
+read -r -s -p 'DSN отдельной тестовой БД: ' TEST_DATABASE_URL
+export TEST_DATABASE_URL
+python -m pytest -q
+python -m ruff check app tests scripts lab2/scripts run.py
+python -m ruff format --check app tests scripts lab2/scripts run.py
+node --check app/static/app.js
+for script in lab2/scripts/*.sh; do bash -n &quot;$script&quot;; done
+git diff --check
+python scripts/check_repository.py
+</code></pre>
+<p>Тесты создают непривилегированную роль для API и проверяют авторизацию, CSRF, ограничения целостности, пересдачи, отчёты, параллельные запросы, отказ/восстановление подключения, запрет DDL и повторяемость создания администратора и демоданных. Тестовые пароли публичны только для одноразовой БД тестов и никогда не используются на серверах лабораторной.</p>
+<p>GitHub Actions поднимает временный PostgreSQL 16 и запускает проверки Python 3.12 и 3.14. Service container в CI не относится к развертыванию лабораторной: приложение на ВМ устанавливается без контейнеров.</p>
+<p>Локальная проверка исходников не проверяет netplan, systemd, SSH, iptables и загрузку двух Linux-ВМ. Эти проверки проводятся по DEFENSE.md на стенде, результаты записываются в RESULTS.md.</p></main></html>

@@ -1,0 +1,106 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Проверка лабораторной работы 2 на защите</title><style>
+body{font:17px/1.65 system-ui,sans-serif;color:#162334;background:#f3f5f8;margin:0}
+main{max-width:1000px;margin:24px auto;background:white;padding:36px;border-radius:12px}
+h1,h2,h3{line-height:1.25;scroll-margin-top:20px}h2{margin-top:2.2em}
+a{color:#155ac5}pre{background:#142334;color:#eef5ff;padding:18px;overflow:auto;border-radius:8px}
+code{font:14px/1.6 ui-monospace,monospace}p code,li code{background:#edf1f6;padding:2px 4px}
+table{border-collapse:collapse;width:100%;font-size:15px;display:block;overflow:auto}
+th,td{padding:10px 14px;border:1px solid #d7dfeb;text-align:left;vertical-align:top}
+th{background:#edf3fb}blockquote{border-left:4px solid #4481d2;margin-left:0;padding-left:18px}
+.toc{background:#f1f5fb;padding:18px 24px;border-radius:8px}
+@media(max-width:700px){main{margin:0;padding:20px}body{font-size:16px}}
+@media print{body{background:white}main{margin:0;padding:0}
+pre{white-space:pre-wrap}a{color:inherit}}
+</style><main><nav><a href="../README.html">Инструкция лабораторной работы 2</a></nav><div class="toc">
+<ul>
+<li><a href="#2">Проверка лабораторной работы 2 на защите</a><ul>
+<li><a href="#_1">Перезагрузка обеих машин</a></li>
+<li><a href="#_2">Остановка БД и диагностика</a></li>
+<li><a href="#_3">Процесс порт и журналы</a></li>
+<li><a href="#_4">Аварийное завершение и автоматический рестарт</a></li>
+<li><a href="#_5">Изменение параметра службы и восстановление</a></li>
+<li><a href="#_6">Недоступность БД с постороннего узла</a></li>
+<li><a href="#_7">Финальное восстановление</a></li>
+</ul>
+</li>
+</ul>
+</div>
+<h1 id="2">Проверка лабораторной работы 2 на защите</h1>
+<p>Все команды ниже предполагают адреса из основной инструкции. При изменении подсети замените их. APP и DB открывайте в отдельных терминалах. Перед началом убедитесь, что создана хотя бы одна учебная группа; после перезагрузки она должна сохраниться.</p>
+<h2 id="_1">Перезагрузка обеих машин</h2>
+<p>На APP и на DB выполните <code>sudo reboot</code>. SSH отключится — это ожидаемо. Дождитесь загрузки, подключитесь снова по ключам. Порядок включения машин не должен требовать ручного старта приложения.</p>
+<pre><code class="language-bash"># APP
+systemctl is-enabled vedomost
+systemctl is-active vedomost
+systemctl is-enabled netfilter-persistent
+curl --noproxy '*' -i --max-time 5 http://192.168.56.10:8000/api/health
+sudo ss -lntp
+# DB
+systemctl is-enabled postgresql@16-main
+systemctl is-active postgresql@16-main
+sudo iptables -S
+sudo ip6tables -S
+</code></pre>
+<p>Ожидаются enabled/active и HTTP 200. С компьютера откройте сайт и проверьте сохранённую группу. Повторите отрицательную проверку 5432 с компьютера: правила должны сохраниться после reboot.</p>
+<h2 id="_2">Остановка БД и диагностика</h2>
+<p>На DB останавливайте <strong>кластер</strong>, а не только служебный umbrella-unit:</p>
+<pre><code class="language-bash">sudo systemctl stop postgresql@16-main
+pg_lsclusters
+sudo ss -lntp | grep ':5432' || true
+</code></pre>
+<p>На APP:</p>
+<pre><code class="language-bash">systemctl is-active vedomost
+curl --noproxy '*' -i --max-time 8 http://192.168.56.10:8000/api/health
+sudo journalctl -u vedomost -n 30 --no-pager
+</code></pre>
+<p>Ожидаются active и HTTP 503 с <code>database: error</code>; журнал содержит <code>Database health check failed</code>. Приложение не заменяет сбой БД успешным ответом. Запросы учебных данных при отказе тоже не смогут работать; интерфейс сообщает об ошибке.</p>
+<p>На DB восстановите базу:</p>
+<pre><code class="language-bash">sudo systemctl start postgresql@16-main
+pg_lsclusters
+</code></pre>
+<p>Повторите curl на APP: ожидается HTTP 200 <strong>без рестарта приложения</strong>.</p>
+<h2 id="_3">Процесс порт и журналы</h2>
+<p>На APP:</p>
+<pre><code class="language-bash">systemctl show vedomost -p MainPID -p User
+ps -eo user,pid,ppid,args | grep '[u]vicorn'
+sudo ss -lntp | grep ':8000'
+sudo journalctl -u vedomost -b -n 40 --no-pager
+</code></pre>
+<p>Объяснение: systemctl показывает управляемую службу; ps — Linux-процесс и пользователя; ss — привязанный TCP-порт и PID; journalctl — журнал текущей загрузки. Пользователь процесса <code>vedomost</code>, не root. На DB аналогично: <code>pg_lsclusters</code>, <code>sudo ss -lntp | grep ':5432'</code>, <code>sudo journalctl -u postgresql@16-main -n 30</code>; сообщения самого PostgreSQL также находятся в <code>/var/log/postgresql/postgresql-16-main.log</code>.</p>
+<h2 id="_4">Аварийное завершение и автоматический рестарт</h2>
+<p>На APP:</p>
+<pre><code class="language-bash">systemctl show vedomost -p MainPID -p NRestarts
+sudo systemctl kill --signal=SIGKILL --kill-whom=main vedomost
+sleep 7
+systemctl show vedomost -p MainPID -p NRestarts
+systemctl is-active vedomost
+curl --noproxy '*' -fsS http://192.168.56.10:8000/api/health
+sudo journalctl -u vedomost -n 25 --no-pager
+</code></pre>
+<p>Ожидаются новый PID, увеличение NRestarts, active и HTTP 200. SIGKILL здесь используется специально для демонстрации сбоя. После <code>sudo systemctl stop vedomost</code> рестарта не происходит; после проверки восстановите <code>sudo systemctl start vedomost</code>.</p>
+<h2 id="_5">Изменение параметра службы и восстановление</h2>
+<p>Изменим <code>RestartSec</code> с 5 до 10 секунд, не затрагивая пароль и сетевой доступ. На APP:</p>
+<pre><code class="language-bash">sudo mkdir -p /etc/systemd/system/vedomost.service.d
+printf '[Service]\nRestartSec=10s\n' | sudo tee /etc/systemd/system/vedomost.service.d/90-defense.conf
+sudo systemctl daemon-reload
+sudo systemctl restart vedomost
+systemctl show vedomost -p RestartUSec
+sudo systemctl cat vedomost
+</code></pre>
+<p>Ожидается <code>RestartUSec=10s</code>. Затем удалите <strong>только созданный для проверки</strong> override:</p>
+<pre><code class="language-bash">sudo rm /etc/systemd/system/vedomost.service.d/90-defense.conf
+sudo systemctl daemon-reload
+sudo systemctl restart vedomost
+systemctl show vedomost -p RestartUSec
+curl --noproxy '*' -fsS http://192.168.56.10:8000/api/health
+</code></pre>
+<p>Ожидается <code>RestartUSec=5s</code> и HTTP 200. <code>daemon-reload</code> перечитывает определения systemd, а restart применяет их к новому процессу. Не используйте <code>systemctl revert</code>: он мог бы удалить другие настройки.</p>
+<h2 id="_6">Недоступность БД с постороннего узла</h2>
+<p>Сначала на APP выполните <code>nc -vz -w 3 192.168.56.20 5432</code>: соединение успешно. Затем на компьютере клиента или на третьей ВМ с <code>.30</code> выполните ту же команду: соединение неуспешно, обычно timeout. В macOS для ограничения тайм-аута подключения при необходимости используйте <code>nc -vz -G 3 192.168.56.20 5432</code>.</p>
+<p>На DB покажите:</p>
+<pre><code class="language-bash">sudo iptables -L INPUT -n -v --line-numbers
+sudo -u postgres psql -d vedomost -c 'SELECT * FROM pg_hba_file_rules;'
+</code></pre>
+<p>В iptables разрешён источник <code>.10/32</code> на 5432; остальные источники попадают под политику DROP. В pg_hba дополнительно проверяются IP, имя БД, роль и SCRAM. SSH на DB от клиента при этом разрешён.</p>
+<h2 id="_7">Финальное восстановление</h2>
+<p>DB запущена, APP active, health 200, временный <code>90-defense.conf</code> удалён, RestartSec снова 5 секунд, firewall сохранён. Заполните RESULTS.md реальными наблюдениями и приложите подтверждения без секретов.</p></main></html>

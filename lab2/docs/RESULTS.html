@@ -1,0 +1,125 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Протокол выполнения лабораторной работы 2</title><style>
+body{font:17px/1.65 system-ui,sans-serif;color:#162334;background:#f3f5f8;margin:0}
+main{max-width:1000px;margin:24px auto;background:white;padding:36px;border-radius:12px}
+h1,h2,h3{line-height:1.25;scroll-margin-top:20px}h2{margin-top:2.2em}
+a{color:#155ac5}pre{background:#142334;color:#eef5ff;padding:18px;overflow:auto;border-radius:8px}
+code{font:14px/1.6 ui-monospace,monospace}p code,li code{background:#edf1f6;padding:2px 4px}
+table{border-collapse:collapse;width:100%;font-size:15px;display:block;overflow:auto}
+th,td{padding:10px 14px;border:1px solid #d7dfeb;text-align:left;vertical-align:top}
+th{background:#edf3fb}blockquote{border-left:4px solid #4481d2;margin-left:0;padding-left:18px}
+.toc{background:#f1f5fb;padding:18px 24px;border-radius:8px}
+@media(max-width:700px){main{margin:0;padding:20px}body{font-size:16px}}
+@media print{body{background:white}main{margin:0;padding:0}
+pre{white-space:pre-wrap}a{color:inherit}}
+</style><main><nav><a href="../README.html">Инструкция лабораторной работы 2</a></nav><div class="toc">
+<ul>
+<li><a href="#2">Протокол выполнения лабораторной работы 2</a></li>
+</ul>
+</div>
+<h1 id="2">Протокол выполнения лабораторной работы 2</h1>
+<p>Заполнить после реальной установки. Подготовка файлов не означает, что проверки на ВМ уже выполнены.</p>
+<ul>
+<li>Выполнил: ____________________</li>
+<li>Группа и дата: ____________________</li>
+<li>Коммит/PR проекта: ____________________</li>
+<li>Гипервизор и архитектура: ____________________</li>
+<li>APP hostname / версия ОС / IP: ____________________</li>
+<li>DB hostname / версия ОС / IP: ____________________</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Проверка</th>
+<th>Фактический результат</th>
+<th>Подтверждение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Две ОС без GUI</td>
+<td>Не выполнено</td>
+<td></td>
+</tr>
+<tr>
+<td>Постоянные адреса после reboot</td>
+<td>Не выполнено</td>
+<td></td>
+</tr>
+<tr>
+<td>Вход labadmin по ключу на APP и DB</td>
+<td>Не выполнено</td>
+<td></td>
+</tr>
+<tr>
+<td>Root SSH и парольный SSH запрещены</td>
+<td>Не выполнено</td>
+<td></td>
+</tr>
+<tr>
+<td>Интерфейс, вход и создание записи</td>
+<td>Не выполнено</td>
+<td></td>
+</tr>
+<tr>
+<td>Автозапуск после reboot двух ВМ</td>
+<td>Не выполнено</td>
+<td></td>
+</tr>
+<tr>
+<td>Данные сохранились</td>
+<td>Не выполнено</td>
+<td></td>
+</tr>
+<tr>
+<td>Остановка DB: APP active, health 503</td>
+<td>Не выполнено</td>
+<td></td>
+</tr>
+<tr>
+<td>Возврат DB: health 200 без restart APP</td>
+<td>Не выполнено</td>
+<td></td>
+</tr>
+<tr>
+<td>PID, пользователь vedomost, порт и journalctl</td>
+<td>Не выполнено</td>
+<td></td>
+</tr>
+<tr>
+<td>SIGKILL: новый PID и рост NRestarts</td>
+<td>Не выполнено</td>
+<td></td>
+</tr>
+<tr>
+<td>RestartSec 10s, затем восстановлено 5s</td>
+<td>Не выполнено</td>
+<td></td>
+</tr>
+<tr>
+<td>DB 5432 доступна с APP</td>
+<td>Не выполнено</td>
+<td></td>
+</tr>
+<tr>
+<td>DB 5432 недоступна с компьютера/третьей ВМ</td>
+<td>Не выполнено</td>
+<td></td>
+</tr>
+<tr>
+<td>iptables и IPv6-правила сохранились после reboot</td>
+<td>Не выполнено</td>
+<td></td>
+</tr>
+<tr>
+<td>Приложение не может CREATE/DROP/TRUNCATE</td>
+<td>Не выполнено</td>
+<td></td>
+</tr>
+<tr>
+<td>Секреты и рабочие файлы не отслеживаются Git</td>
+<td>Не выполнено</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>Вложения: вывод команд/скриншоты без паролей, app.env, закрытых ключей и токенов. Не заменяйте наблюдения ожидаемыми значениями из инструкции.</p></main></html>

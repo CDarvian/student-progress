@@ -22,12 +22,11 @@ erDiagram
 | enrollments | id, student_id, subject_id | FK student/subject, UNIQUE(student_id,subject_id) |
 | grades | id, enrollment_id, assessment, value, attempt, graded_on, comment, author_id | FK enrollment/author, UNIQUE(enrollment_id,assessment,attempt), value 2–5, attempt 1–3 |
 
-Все FK кроме sessions запрещают удаление используемого родителя. В SQLite для каждого
-подключения включается PRAGMA foreign_keys=ON. Бизнес-правила межстрочных дат, групп,
+Все FK кроме sessions запрещают удаление используемого родителя. В PostgreSQL внешние ключи действуют на каждом подключении. Бизнес-правила межстрочных дат, групп,
 преподавателя и последовательности попыток проверяются в services.py внутри транзакции
-BEGIN IMMEDIATE. Прямые изменения SQL вне приложения могут обойти эти межстрочные проверки.
+с pg_advisory_xact_lock(202602). Прямые изменения SQL вне приложения могут обойти эти межстрочные проверки.
 
-Дата оценки хранится как ISO TEXT; срок сессии — UNIX timestamp REAL. Индексы добавлены
+Дата оценки хранится как ISO TEXT; срок сессии — UNIX timestamp DOUBLE PRECISION. Индексы добавлены
 для студентов группы и записей дисциплины; уникальные ограничения создают свои индексы.
 Производные средние и число задолженностей не хранятся, рассчитываются по последним попыткам.
 Физическая схема: [schema.sql](../app/schema.sql). Для редакторов схем: [schema.dbml](../schema.dbml).

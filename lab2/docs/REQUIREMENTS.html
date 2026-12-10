@@ -1,0 +1,96 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Соответствие заданию лабораторной работы 2</title><style>
+body{font:17px/1.65 system-ui,sans-serif;color:#162334;background:#f3f5f8;margin:0}
+main{max-width:1000px;margin:24px auto;background:white;padding:36px;border-radius:12px}
+h1,h2,h3{line-height:1.25;scroll-margin-top:20px}h2{margin-top:2.2em}
+a{color:#155ac5}pre{background:#142334;color:#eef5ff;padding:18px;overflow:auto;border-radius:8px}
+code{font:14px/1.6 ui-monospace,monospace}p code,li code{background:#edf1f6;padding:2px 4px}
+table{border-collapse:collapse;width:100%;font-size:15px;display:block;overflow:auto}
+th,td{padding:10px 14px;border:1px solid #d7dfeb;text-align:left;vertical-align:top}
+th{background:#edf3fb}blockquote{border-left:4px solid #4481d2;margin-left:0;padding-left:18px}
+.toc{background:#f1f5fb;padding:18px 24px;border-radius:8px}
+@media(max-width:700px){main{margin:0;padding:20px}body{font-size:16px}}
+@media print{body{background:white}main{margin:0;padding:0}
+pre{white-space:pre-wrap}a{color:inherit}}
+</style><main><nav><a href="../README.html">Инструкция лабораторной работы 2</a></nav><div class="toc">
+<ul>
+<li><a href="#2">Соответствие заданию лабораторной работы 2</a></li>
+</ul>
+</div>
+<h1 id="2">Соответствие заданию лабораторной работы 2</h1>
+<table>
+<thead>
+<tr>
+<th>№</th>
+<th>Требование</th>
+<th>Реализация и подтверждение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Две Linux-машины без GUI</td>
+<td>Ubuntu Server 24.04 APP и DB; консоль и multi-user.target, раздел 3 инструкции</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Сеть, постоянные IP и SSH-ключи</td>
+<td>Частная /24, netplan, 03-network.sh, 01-admin.sh; вход новым терминалом после reboot</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Root SSH запрещён, отдельные пользователи</td>
+<td>02-ssh.sh; labadmin для sudo, vedomost без login для APP; postgres для DB</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Права каталогов и файлов</td>
+<td>Код root без записи для сервиса; /etc/vedomost 750 и app.env 640</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Среда выполнения и СУБД</td>
+<td>Python venv, FastAPI/Uvicorn/Psycopg, PostgreSQL 16; 04-db.sh и 05-app.sh</td>
+</tr>
+<tr>
+<td>6</td>
+<td>БД и пользователь с минимальными правами</td>
+<td>vedomost/vedomost_app; CONNECT, USAGE, DML; владельцем объектов остаётся postgres; 08-check-db-rights.py</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Без контейнеров</td>
+<td>Python-процесс и штатный PostgreSQL на двух ВМ; Docker нужен только как служебная среда GitHub Actions, на ВМ не устанавливается</td>
+</tr>
+<tr>
+<td>8</td>
+<td>systemd start/stop/restart/autostart</td>
+<td>deploy/vedomost.service, enable и команды systemctl</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Перезапуск после сбоя</td>
+<td>Restart=on-failure, RestartSec=5s, проверка SIGKILL</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Firewall через iptables</td>
+<td>06-firewall.sh; APP 8000 клиенту, DB 5432 только APP; IPv6 фильтруется, правила сохраняются</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Настройки отдельно от кода</td>
+<td>/etc/vedomost/app.env, EnvironmentFile; lab.conf — только параметры скриптов</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Повторяемые команды</td>
+<td>Нумерованные сценарии lab2/scripts и последовательность в README</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Не root, лишних портов нет, паролей нет в Git</td>
+<td>User=vedomost, ss/iptables, .gitignore; случайные пароли создаются на ВМ</td>
+</tr>
+</tbody>
+</table>
+<p>Скрипты рассчитаны на выделенные новые ВМ. Это повторяемый сценарий установки, а не универсальный инструмент управления чужими конфигурациями. Полное соответствие подтверждается после фактической настройки машин и выполнения DEFENSE.md.</p></main></html>

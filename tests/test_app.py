@@ -28,8 +28,11 @@ def test_health_and_authentication(client):
 
 def test_cookie_csrf_logout_and_password_storage(admin):
     cfg = admin.app.state.settings
-    with connect(cfg.database_path) as db:
-        assert db.execute("SELECT password_hash FROM users").fetchone()[0] != cfg.admin_password
+    with connect(cfg.database_url) as db:
+        assert (
+            db.execute("SELECT password_hash FROM users").fetchone()["password_hash"]
+            != cfg.admin_password
+        )
     assert admin.cookies.get("session")
     admin.headers.pop("X-CSRF-Token")
     assert admin.post("/api/groups", json={"name": "X"}).status_code == 403
@@ -179,7 +182,7 @@ def test_persistence(admin, records):
 
 
 def test_session_expiry(admin):
-    with connect(admin.app.state.settings.database_path) as db:
+    with connect(admin.app.state.settings.database_url) as db:
         db.execute("UPDATE sessions SET expires_at=0")
     assert admin.get("/api/auth/me").status_code == 401
 
@@ -204,7 +207,9 @@ def test_parallel_duplicate_attempt(admin, records):
 
 
 def test_database_failure_has_safe_response(admin, tmp_path, caplog):
-    admin.app.state.settings.database_path = str(tmp_path / "missing" / "database.sqlite3")
+    admin.app.state.settings.database_url = (
+        "host=127.0.0.1 port=1 dbname=unavailable connect_timeout=1"
+    )
     with caplog.at_level(logging.INFO, logger="progress"):
         health = admin.get("/api/health")
         failed = admin.get("/api/students")
@@ -217,31 +222,74 @@ def test_database_failure_has_safe_response(admin, tmp_path, caplog):
     assert "unhandled_error" in caplog.text
 
 
-def test_demo_seed_is_repeatable(tmp_path):
-    from app.config import Settings
+def test_runtime_cannot_change_schema(admin):
+    import psycopg
+    import pytest
+
+    for sql in (
+        "CREATE TABLE public.forbidden(id integer)",
+        "DROP TABLE public.groups",
+        "TRUNCATE public.groups",
+    ):
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            with connect(admin.app.state.settings.database_url) as db:
+                db.execute(sql)
+
+
+def test_health_recovers_without_app_restart(admin):
+    original = admin.app.state.settings.database_url
+    admin.app.state.settings.database_url = (
+        "host=127.0.0.1 port=1 dbname=unavailable connect_timeout=1"
+    )
+    assert admin.get("/api/health").status_code == 503
+    admin.app.state.settings.database_url = original
+    assert admin.get("/api/health").status_code == 200
+
+
+def test_bootstrap_admin_is_repeatable(admin, monkeypatch):
+    import runpy
+
+    monkeypatch.setenv("DATABASE_URL", admin.app.state.settings.database_url)
+    monkeypatch.setenv("ADMIN_PASSWORD", "new-test-password-12345")
+    for _ in range(2):
+        runpy.run_module("scripts.bootstrap_admin", run_name="__main__")
+    with connect(admin.app.state.settings.database_url) as db:
+        assert db.execute("SELECT count(*) AS n FROM users WHERE role='admin'").fetchone()["n"] == 1
+    assert (
+        admin.post(
+            "/api/auth/login", json={"login": "admin", "password": "test-password-12345"}
+        ).status_code
+        == 200
+    )
+
+
+def test_demo_seed_is_repeatable(admin):
     from scripts.seed_demo import seed
 
-    cfg = Settings(str(tmp_path / "demo.sqlite3"), "admin", "demo-admin-password")
+    cfg = admin.app.state.settings
     seed(cfg)
-    with connect(cfg.database_path) as db:
+    with connect(cfg.database_url) as db:
         before = {
-            table: db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            table: db.execute(f"SELECT COUNT(*) AS n FROM {table}").fetchone()["n"]
             for table in ("users", "groups", "students", "subjects", "enrollments", "grades")
         }
     seed(cfg)
-    with connect(cfg.database_path) as db:
+    with connect(cfg.database_url) as db:
         after = {
-            table: db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] for table in before
+            table: db.execute(f"SELECT COUNT(*) AS n FROM {table}").fetchone()["n"]
+            for table in before
         }
         assert before == after
-        first = db.execute("SELECT enrollment_id FROM grades WHERE attempt=2").fetchone()[0]
-        db.execute("DELETE FROM grades WHERE enrollment_id=? AND attempt=2", (first,))
-        db.execute("UPDATE grades SET value=5 WHERE enrollment_id=?", (first,))
+        first = db.execute("SELECT enrollment_id FROM grades WHERE attempt=2").fetchone()[
+            "enrollment_id"
+        ]
+        db.execute("DELETE FROM grades WHERE enrollment_id=%s AND attempt=2", (first,))
+        db.execute("UPDATE grades SET value=5 WHERE enrollment_id=%s", (first,))
     seed(cfg)
-    with connect(cfg.database_path) as db:
+    with connect(cfg.database_url) as db:
         assert (
             db.execute(
-                "SELECT COUNT(*) FROM grades WHERE enrollment_id=? AND attempt=2", (first,)
-            ).fetchone()[0]
+                "SELECT COUNT(*) AS n FROM grades WHERE enrollment_id=%s AND attempt=2", (first,)
+            ).fetchone()["n"]
             == 0
         )

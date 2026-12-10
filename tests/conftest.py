@@ -1,13 +1,63 @@
+import os
+from pathlib import Path
+
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from psycopg import sql
+from psycopg.conninfo import make_conninfo
 
 from app.config import Settings
 from app.main import create_app
+from app.security import hash_password
+
+
+@pytest.fixture(scope="session")
+def postgres_dsn():
+    dsn = os.environ.get("TEST_DATABASE_URL")
+    if not dsn:
+        pytest.skip("Задайте TEST_DATABASE_URL отдельной тестовой БД; см. docs/TESTING.md")
+    with psycopg.connect(dsn, autocommit=True) as db:
+        if not db.info.dbname.endswith("_lab2_test"):
+            pytest.fail("Имя тестовой БД должно заканчиваться _lab2_test")
+        db.execute("DROP SCHEMA public CASCADE")
+        db.execute("CREATE SCHEMA public")
+        db.execute(Path(__file__).parents[1].joinpath("app/schema.sql").read_text())
+        db.execute(
+            "DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE "
+            "rolname='lab2_test_app') THEN CREATE ROLE lab2_test_app LOGIN "
+            "PASSWORD 'test-only-password'; END IF; END $$"
+        )
+        db.execute(
+            sql.SQL("GRANT CONNECT ON DATABASE {} TO lab2_test_app").format(
+                sql.Identifier(db.info.dbname)
+            )
+        )
+        db.execute("REVOKE ALL ON SCHEMA public FROM PUBLIC")
+        db.execute("GRANT USAGE ON SCHEMA public TO lab2_test_app")
+        db.execute(
+            "GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO lab2_test_app"
+        )
+        db.execute("GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO lab2_test_app")
+    return dsn
 
 
 @pytest.fixture
-def client(tmp_path):
-    cfg = Settings(str(tmp_path / "test.sqlite3"), "admin", "test-password-12345")
+def client(postgres_dsn):
+    with psycopg.connect(postgres_dsn) as db:
+        db.execute(
+            "TRUNCATE users,groups,students,subjects,enrollments,grades,sessions "
+            "RESTART IDENTITY CASCADE"
+        )
+        db.execute(
+            "INSERT INTO users(login,full_name,password_hash,role) VALUES(%s,%s,%s,%s)",
+            ("admin", "Администратор", hash_password("test-password-12345"), "admin"),
+        )
+    cfg = Settings(
+        make_conninfo(postgres_dsn, user="lab2_test_app", password="test-only-password"),
+        "admin",
+        "test-password-12345",
+    )
     with TestClient(create_app(cfg)) as c:
         yield c
 
