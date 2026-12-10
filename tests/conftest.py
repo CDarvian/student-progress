@@ -1,5 +1,4 @@
 import os
-from pathlib import Path
 
 import psycopg
 import pytest
@@ -10,19 +9,21 @@ from psycopg.conninfo import make_conninfo
 from app.config import Settings
 from app.main import create_app
 from app.security import hash_password
+from lab3.scripts.migrate import upgrade
 
 
 @pytest.fixture(scope="session")
 def postgres_dsn():
     dsn = os.environ.get("TEST_DATABASE_URL")
     if not dsn:
-        pytest.skip("Задайте TEST_DATABASE_URL отдельной тестовой БД; см. docs/TESTING.md")
+        pytest.fail("Задайте TEST_DATABASE_URL отдельной тестовой БД; см. lab3/README.md")
     with psycopg.connect(dsn, autocommit=True) as db:
-        if not db.info.dbname.endswith("_lab2_test"):
-            pytest.fail("Имя тестовой БД должно заканчиваться _lab2_test")
+        if not db.info.dbname.endswith("_lab3_test"):
+            pytest.fail("Имя тестовой БД должно заканчиваться _lab3_test")
         db.execute("DROP SCHEMA public CASCADE")
         db.execute("CREATE SCHEMA public")
-        db.execute(Path(__file__).parents[1].joinpath("app/schema.sql").read_text())
+    upgrade(dsn)
+    with psycopg.connect(dsn, autocommit=True) as db:
         db.execute(
             "DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE "
             "rolname='lab2_test_app') THEN CREATE ROLE lab2_test_app LOGIN "

@@ -176,7 +176,7 @@ function overview() {
 const columns = {
   groups: ["Название"],
   students: ["ФИО", "Зачётная книжка", "Группа"],
-  subjects: ["Дисциплина", "Группа", "Семестр", "Преподаватель"],
+  subjects: ["Дисциплина", "Группа", "Семестр", "Преподаватель", "Статус"],
   enrollments: ["Студент", "Дисциплина"],
   grades: [
     "Студент / дисциплина",
@@ -200,6 +200,7 @@ function cells(k, r) {
         lookup("groups", r.group_id),
         r.semester,
         lookup("users", r.teacher_id, "full_name"),
+        r.archived ? "Архивная" : "Активная",
       ];
     case "enrollments":
       return [
@@ -322,6 +323,7 @@ function fieldDefs() {
         field("semester", "Семестр", "number", 'min="1" max="12"'),
         { key: "group_id", label: "Группа", options: groups },
         { key: "teacher_id", label: "Преподаватель", options: teachers },
+        { key: "archived", label: "Статус", options: [["false", "Активная"], ["true", "Архивная"]] },
       ];
     case "enrollments":
       return [
@@ -386,6 +388,7 @@ function openEditor(row = null) {
   for (const f of fieldDefs()) {
     const input = $("#editor-form").elements[f.key];
     if (row) input.value = row[f.key];
+    else if (f.key === "archived") input.value = "false";
     else if (f.key === "attempt") input.value = 1;
     else if (f.key === "graded_on") {
       const today = new Date();
@@ -402,6 +405,7 @@ $("#editor-form").onsubmit = async (e) => {
   const button = e.submitter;
   button.disabled = true;
   const payload = Object.fromEntries(new FormData(e.target));
+  if ("archived" in payload) payload.archived = payload.archived === "true";
   for (const k of [
     "group_id",
     "teacher_id",
