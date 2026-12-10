@@ -67,6 +67,27 @@ class PolicyTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     validate(self.config, *files)
 
+    def test_fingerprint_ignores_generated_reports(self):
+        from lab4 import manage
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            here = root / "lab4"
+            reports = here / "reports"
+            reports.mkdir(parents=True)
+            runtime = here / "runtime.py"
+            runtime.write_text("source")
+            with (
+                patch.object(manage, "ROOT", root),
+                patch.object(manage, "HERE", here),
+                patch.object(manage, "REPORTS", reports),
+            ):
+                before = manage.fingerprint()
+                (reports / "passed.json").write_text("generated receipt")
+                self.assertEqual(before, manage.fingerprint())
+                runtime.write_text("changed source")
+                self.assertNotEqual(before, manage.fingerprint())
+
     def test_apply_rejects_missing_or_stale_receipt(self):
         from lab4 import manage
 

@@ -47,6 +47,8 @@ def fingerprint():
     ]
     digest = hashlib.sha256()
     for path in sorted(set(paths)):
+        if path.is_relative_to(REPORTS) or path.is_relative_to(HERE / "backups"):
+            continue
         if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc":
             digest.update(str(path.relative_to(ROOT)).encode())
             digest.update(path.read_bytes())
