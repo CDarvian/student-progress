@@ -4,7 +4,7 @@ from fastapi import HTTPException
 
 
 def require_row(db, table, row_id):
-    row = db.execute(f"SELECT * FROM {table} WHERE id=?", (row_id,)).fetchone()
+    row = db.execute(f"SELECT * FROM {table} WHERE id=%s", (row_id,)).fetchone()
     if row is None:
         raise HTTPException(404, "Запись не найдена")
     return dict(row)
@@ -28,7 +28,7 @@ def validate_record(db, table, data, user, row_id=None):
         old = require_row(db, table, row_id)
         if (
             old["group_id"] != data["group_id"]
-            and db.execute("SELECT 1 FROM enrollments WHERE student_id=?", (row_id,)).fetchone()
+            and db.execute("SELECT 1 FROM enrollments WHERE student_id=%s", (row_id,)).fetchone()
         ):
             raise HTTPException(409, "Нельзя менять группу студента с записями на дисциплины")
     if table == "subjects":
@@ -39,7 +39,9 @@ def validate_record(db, table, data, user, row_id=None):
             old = require_row(db, table, row_id)
             if (
                 old["group_id"] != data["group_id"]
-                and db.execute("SELECT 1 FROM enrollments WHERE subject_id=?", (row_id,)).fetchone()
+                and db.execute(
+                    "SELECT 1 FROM enrollments WHERE subject_id=%s", (row_id,)
+                ).fetchone()
             ):
                 raise HTTPException(409, "Нельзя менять группу дисциплины с записями")
     if table == "enrollments":
@@ -49,7 +51,7 @@ def validate_record(db, table, data, user, row_id=None):
             raise HTTPException(409, "Студент и дисциплина должны относиться к одной группе")
         if (
             row_id
-            and db.execute("SELECT 1 FROM grades WHERE enrollment_id=?", (row_id,)).fetchone()
+            and db.execute("SELECT 1 FROM grades WHERE enrollment_id=%s", (row_id,)).fetchone()
         ):
             raise HTTPException(409, "Нельзя менять запись с выставленными оценками")
     if table == "grades":
@@ -64,7 +66,7 @@ def validate_record(db, table, data, user, row_id=None):
         if data["graded_on"] > date.today().isoformat():
             raise HTTPException(409, "Дата оценки не может быть в будущем")
         attempts = db.execute(
-            "SELECT * FROM grades WHERE enrollment_id=? AND assessment=? AND id<>? "
+            "SELECT * FROM grades WHERE enrollment_id=%s AND assessment=%s AND id<>%s "
             "ORDER BY attempt",
             (data["enrollment_id"], data["assessment"], row_id or 0),
         ).fetchall()

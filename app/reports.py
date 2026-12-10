@@ -21,8 +21,12 @@ def progress_report(db, group_id=None, semester=None):
     JOIN groups gr ON gr.id=s.group_id
     JOIN subjects sub ON sub.id=e.subject_id
     LEFT JOIN latest g ON g.enrollment_id=e.id
-    WHERE (? IS NULL OR gr.id=?) AND (? IS NULL OR sub.semester=?)
-    GROUP BY e.id
+    WHERE (%s::integer IS NULL OR gr.id=%s) AND (%s::integer IS NULL OR sub.semester=%s)
+    GROUP BY e.id, s.id, gr.id, sub.id
     ORDER BY gr.name, s.full_name, sub.name
     """
-    return [dict(r) for r in db.execute(sql, (group_id, group_id, semester, semester))]
+    rows = [dict(r) for r in db.execute(sql, (group_id, group_id, semester, semester))]
+    for row in rows:
+        if row["average"] is not None:
+            row["average"] = float(row["average"])
+    return rows

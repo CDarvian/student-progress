@@ -1,11 +1,11 @@
 import logging
 import secrets
-import sqlite3
 import time
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import schemas
 from app.config import Settings
-from app.database import connect, initialize
+from app.database import connect
 from app.reports import progress_report
 from app.security import hash_password, token_hash, verify_password
 from app.services import admin_only, check_subject_access, require_row, validate_record
@@ -35,27 +35,20 @@ def create_app(settings=None):
         cfg = settings or Settings.load()
         app.state.settings = cfg
         logging.basicConfig(level=cfg.log_level, format="%(asctime)s %(levelname)s %(message)s")
-        initialize(cfg.database_path)
-        with connect(cfg.database_path) as db:
-            if not db.execute("SELECT 1 FROM users WHERE role='admin'").fetchone():
-                db.execute(
-                    "INSERT INTO users(login,full_name,password_hash,role) VALUES(?,?,?,?)",
-                    (cfg.admin_login, "Администратор", hash_password(cfg.admin_password), "admin"),
-                )
         log.info("Application started")
         yield
 
-    app = FastAPI(title="Учёт успеваемости студентов", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="Учёт успеваемости студентов", version="0.2.0", lifespan=lifespan)
 
     def database():
-        with connect(app.state.settings.database_path) as db:
+        with connect(app.state.settings.database_url) as db:
             yield db
 
     def current_user(request: Request, db=Depends(database)):
         token = request.cookies.get("session", "")
         row = db.execute(
             "SELECT u.*,s.csrf_token FROM sessions s JOIN users u ON u.id=s.user_id "
-            "WHERE s.token_hash=? AND s.expires_at>?",
+            "WHERE s.token_hash=%s AND s.expires_at>%s",
             (token_hash(token), time.time()),
         ).fetchone()
         if row is None:
@@ -94,7 +87,7 @@ def create_app(settings=None):
         )
         return response
 
-    @app.exception_handler(sqlite3.IntegrityError)
+    @app.exception_handler(psycopg.IntegrityError)
     async def integrity_error(request, exc):
         log.warning("Integrity conflict path=%s", request.url.path)
         return JSONResponse(
@@ -116,11 +109,11 @@ def create_app(settings=None):
     @app.get("/api/health", tags=["service"])
     def health():
         try:
-            with connect(app.state.settings.database_path) as db:
+            with connect(app.state.settings.database_url) as db:
                 db.execute("SELECT 1").fetchone()
-            return {"status": "ok", "database": "ok", "version": "0.1.0"}
-        except sqlite3.Error:
-            log.exception("Database health check failed")
+            return {"status": "ok", "database": "ok", "version": "0.2.0"}
+        except psycopg.Error:
+            log.warning("Database health check failed")
             return JSONResponse({"status": "error", "database": "error"}, 503)
 
     @app.post("/api/auth/login", tags=["auth"])
@@ -128,17 +121,17 @@ def create_app(settings=None):
         # Same-origin JSON requests only; CORS is intentionally disabled.
         if request.headers.get("sec-fetch-site") == "cross-site":
             raise HTTPException(403, "Вход с другого сайта запрещён")
-        user = db.execute("SELECT * FROM users WHERE login=?", (payload.login,)).fetchone()
+        user = db.execute("SELECT * FROM users WHERE login=%s", (payload.login,)).fetchone()
         if user is None or not verify_password(payload.password, user["password_hash"]):
             log.warning("Failed authentication")
             raise HTTPException(401, "Неверный логин или пароль")
         token, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
         db.execute(
-            "DELETE FROM sessions WHERE expires_at<=? OR token_hash=?",
+            "DELETE FROM sessions WHERE expires_at<=%s OR token_hash=%s",
             (time.time(), token_hash(request.cookies.get("session", ""))),
         )
         db.execute(
-            "INSERT INTO sessions VALUES(?,?,?,?)",
+            "INSERT INTO sessions VALUES(%s,%s,%s,%s)",
             (
                 token_hash(token),
                 user["id"],
@@ -170,7 +163,7 @@ def create_app(settings=None):
         request: Request, response: Response, user=Depends(current_user), db=Depends(database)
     ):
         db.execute(
-            "DELETE FROM sessions WHERE token_hash=?",
+            "DELETE FROM sessions WHERE token_hash=%s",
             (token_hash(request.cookies.get("session", "")),),
         )
         response.delete_cookie("session")
@@ -185,11 +178,12 @@ def create_app(settings=None):
     def create_user(payload: schemas.User, user=Depends(current_user), db=Depends(database)):
         admin_only(user)
         cursor = db.execute(
-            "INSERT INTO users(login,full_name,password_hash,role) VALUES(?,?,?,?)",
+            "INSERT INTO users(login,full_name,password_hash,role) VALUES(%s,%s,%s,%s) "
+            "RETURNING id",
             (payload.login, payload.full_name, hash_password(payload.password), payload.role),
         )
         return {
-            "id": cursor.lastrowid,
+            "id": cursor.fetchone()["id"],
             "login": payload.login,
             "full_name": payload.full_name,
             "role": payload.role,
@@ -215,7 +209,7 @@ def create_app(settings=None):
 
         def write_row(payload, user, db, row_id=None):
             # Serialize competing validations and writes, including simultaneous retakes.
-            db.execute("BEGIN IMMEDIATE")
+            db.execute("SELECT pg_advisory_xact_lock(202602)")
             if row_id:
                 require_row(db, table, row_id)
             data = payload.model_dump(mode="json")
@@ -223,15 +217,16 @@ def create_app(settings=None):
             if table == "grades":
                 data["author_id"] = user["id"]
             if row_id:
-                columns = ",".join(f"{k}=?" for k in data)
-                db.execute(f"UPDATE {table} SET {columns} WHERE id=?", (*data.values(), row_id))
+                columns = ",".join(f"{k}=%s" for k in data)
+                db.execute(f"UPDATE {table} SET {columns} WHERE id=%s", (*data.values(), row_id))
             else:
                 columns = ",".join(data)
-                marks = ",".join("?" for _ in data)
+                marks = ",".join("%s" for _ in data)
                 cursor = db.execute(
-                    f"INSERT INTO {table} ({columns}) VALUES ({marks})", tuple(data.values())
+                    f"INSERT INTO {table} ({columns}) VALUES ({marks}) RETURNING id",
+                    tuple(data.values()),
                 )
-                row_id = cursor.lastrowid
+                row_id = cursor.fetchone()["id"]
             log.info("record_saved entity=%s id=%s actor_id=%s", table, row_id, user["id"])
             return require_row(db, table, row_id)
 
@@ -244,19 +239,19 @@ def create_app(settings=None):
             return write_row(payload, user, db, row_id)
 
         def delete_row(row_id: int, user=Depends(current_user), db=Depends(database)):
-            db.execute("BEGIN IMMEDIATE")
+            db.execute("SELECT pg_advisory_xact_lock(202602)")
             row = require_row(db, table, row_id)
             if table == "grades":
                 enrollment = require_row(db, "enrollments", row["enrollment_id"])
                 check_subject_access(db, enrollment["subject_id"], user)
                 if db.execute(
-                    "SELECT 1 FROM grades WHERE enrollment_id=? AND assessment=? AND attempt>?",
+                    "SELECT 1 FROM grades WHERE enrollment_id=%s AND assessment=%s AND attempt>%s",
                     (row["enrollment_id"], row["assessment"], row["attempt"]),
                 ).fetchone():
                     raise HTTPException(409, "Сначала удалите более позднюю попытку")
             else:
                 admin_only(user)
-            db.execute(f"DELETE FROM {table} WHERE id=?", (row_id,))
+            db.execute(f"DELETE FROM {table} WHERE id=%s", (row_id,))
             log.info("record_deleted entity=%s id=%s actor_id=%s", table, row_id, user["id"])
             return Response(status_code=204)
 

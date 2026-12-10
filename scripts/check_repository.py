@@ -14,7 +14,8 @@ for name in filter(None, tracked):
             part in {".venv", "__pycache__", "data", ".pytest_cache", ".ruff_cache"}
             for part in p.parts
         )
-        or p.suffix in {".sqlite3", ".db", ".log", ".pyc"}
+        or name == "lab2/deploy/lab.conf"
+        or p.suffix in {".sqlite3", ".db", ".log", ".pyc", ".zip", ".secret"}
     ):
         errors.append(f"Локальный файл в Git: {name}")
     if p.is_file() and p.suffix in {".py", ".md", ".html", ".js", ".css", ".sql", ".yml"}:
