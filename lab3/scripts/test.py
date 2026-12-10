@@ -20,6 +20,9 @@ def main():
         raise SystemExit("TEST_DATABASE_URL is required; configure lab3/.env.test")
     if os.environ.get("PYTEST_ADDOPTS"):
         raise SystemExit("PYTEST_ADDOPTS is forbidden in the mandatory gate")
+    # Bootstrap commands exercised by tests must not read the working application .env.
+    os.environ["APP_ENV_FILE"] = os.devnull
+    os.environ["ADMIN_LOGIN"] = "admin"
     Path("lab3/reports").mkdir(exist_ok=True)
     return pytest.main(
         [
