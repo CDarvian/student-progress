@@ -16,6 +16,13 @@ jobs:
           python-version: '3.12'
       - name: Install host verification dependencies
         run: bash lab3/scripts/setup.sh --dependencies-only
+      - name: Record Linux virtual machine evidence
+        run: |
+          mkdir -p lab4/reports
+          systemd-detect-virt --vm > lab4/reports/vm.txt
+          uname -a >> lab4/reports/vm.txt
+          docker version >> lab4/reports/vm.txt
+          docker compose version >> lab4/reports/vm.txt
       - name: Initialize deployment settings before fingerprinting
         run: make container-init
       - name: Build and verify on Linux VM
