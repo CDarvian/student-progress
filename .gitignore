@@ -19,3 +19,8 @@ docs/rendered/
 
 # Temporary Microsoft Office lock files
 ~$*
+
+# Lab 2 local settings and generated delivery archive
+lab2/deploy/lab.conf
+student-progress-lab2.zip
+student-progress-lab2.zip.sha256

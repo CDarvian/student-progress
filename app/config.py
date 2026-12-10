@@ -1,13 +1,12 @@
 import os
 from dataclasses import dataclass
-from pathlib import Path
 
 from dotenv import load_dotenv
 
 
 @dataclass
 class Settings:
-    database_path: str
+    database_url: str
     admin_login: str
     admin_password: str
     cookie_secure: bool = False
@@ -16,12 +15,11 @@ class Settings:
 
     @classmethod
     def load(cls):
-        load_dotenv()
+        load_dotenv(os.getenv("APP_ENV_FILE", ".env"))
         password = os.getenv("ADMIN_PASSWORD", "")
         if len(password) < 12:
             raise RuntimeError("Задайте ADMIN_PASSWORD длиной не менее 12 символов в .env")
-        path = os.getenv("DATABASE_PATH", "./data/progress.sqlite3")
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        path = os.environ["DATABASE_URL"]
         return cls(
             path,
             os.getenv("ADMIN_LOGIN", "admin"),

@@ -1,0 +1,35 @@
+[Unit]
+Description=Vedomost FastAPI application
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+User=vedomost
+Group=vedomost
+WorkingDirectory=/opt/vedomost
+EnvironmentFile=/etc/vedomost/app.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/vedomost/.venv/bin/python -m uvicorn app.main:create_app --factory --host ${APP_HOST} --port ${APP_PORT} --log-level ${UVICORN_LOG_LEVEL}
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=20s
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=vedomost
+
+[Install]
+WantedBy=multi-user.target

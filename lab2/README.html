@@ -1,0 +1,335 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Лабораторная работа 2 Развертывание приложения в Linux</title><style>
+body{font:17px/1.65 system-ui,sans-serif;color:#162334;background:#f3f5f8;margin:0}
+main{max-width:1000px;margin:24px auto;background:white;padding:36px;border-radius:12px}
+h1,h2,h3{line-height:1.25;scroll-margin-top:20px}h2{margin-top:2.2em}
+a{color:#155ac5}pre{background:#142334;color:#eef5ff;padding:18px;overflow:auto;border-radius:8px}
+code{font:14px/1.6 ui-monospace,monospace}p code,li code{background:#edf1f6;padding:2px 4px}
+table{border-collapse:collapse;width:100%;font-size:15px;display:block;overflow:auto}
+th,td{padding:10px 14px;border:1px solid #d7dfeb;text-align:left;vertical-align:top}
+th{background:#edf3fb}blockquote{border-left:4px solid #4481d2;margin-left:0;padding-left:18px}
+.toc{background:#f1f5fb;padding:18px 24px;border-radius:8px}
+@media(max-width:700px){main{margin:0;padding:20px}body{font-size:16px}}
+@media print{body{background:white}main{margin:0;padding:0}
+pre{white-space:pre-wrap}a{color:inherit}}
+</style><main><nav><a href="README.html">Инструкция лабораторной работы 2</a></nav><div class="toc">
+<ul>
+<li><a href="#2-linux">Лабораторная работа 2 Развертывание приложения в Linux</a><ul>
+<li><a href="#1">1 Что потребуется</a></li>
+<li><a href="#2">2 Схема сети</a></li>
+<li><a href="#3">3 Создание двух ВМ</a></li>
+<li><a href="#4-ssh">4 Ключ SSH и перенос комплекта</a></li>
+<li><a href="#5">5 Общие настройки и постоянные адреса</a></li>
+<li><a href="#6-ssh">6 Администратор и SSH только по ключам</a></li>
+<li><a href="#7-db">7 Настройка DB</a></li>
+<li><a href="#8-app">8 Настройка APP</a></li>
+<li><a href="#9-firewall-iptables">9 Firewall именно iptables</a></li>
+<li><a href="#10">10 Управление службой и права</a></li>
+<li><a href="#11">11 Действия на защите</a></li>
+<li><a href="#12-">12 Если что-то не работает</a></li>
+<li><a href="#13">13 Что сдавать</a></li>
+<li><a href="#14">14 Пересборка инструкции и архива</a></li>
+</ul>
+</li>
+</ul>
+</div>
+<h1 id="2-linux">Лабораторная работа 2 Развертывание приложения в Linux</h1>
+<p>Здесь пошагово разворачивается «Ведомость» на двух виртуальных машинах Ubuntu Server 24.04 LTS без графического интерфейса. На APP работает FastAPI как systemd-служба, на DB — PostgreSQL 16. Контейнеры для развертывания не используются. На основном компьютере нужны терминал, браузер и программа виртуализации. Приложение после настройки запускается автоматически и не зависит от IDE.</p>
+<p>Начните с раздела 1 и выполняйте шаги по порядку. Команды с пометкой «компьютер» выполняются в терминале macOS/Linux, «APP» — на сервере приложения, «DB» — на сервере БД. Терминал внутри окна виртуальной машины называется <strong>консолью ВМ</strong>. В Windows те же команды SSH и SCP доступны в PowerShell; вместо <code>unzip</code> архив можно распаковать через Проводник.</p>
+<p>Приложение находится в <code>../app</code>, общие Python-скрипты — в <code>../scripts</code>. В этой папке находятся только средства развертывания. Архив содержит обе части проекта. Не запускайте серверные скрипты на основном компьютере: они устанавливают пакеты и изменяют настройки Linux.</p>
+<h2 id="1">1 Что потребуется</h2>
+<p>Выделите каждой ВМ 2 виртуальных CPU, 2 ГБ RAM и 15–20 ГБ диска. Если ресурсов мало, допустимо 1 CPU и 1 ГБ RAM для DB. Образ — именно <strong>Ubuntu Server 24.04 LTS</strong>, а не Ubuntu Desktop. Скрипт БД рассчитан на PostgreSQL 16 из репозитория этой ОС. Другие Debian-like ОС допустимы заданием, но приведённые команды сети и установки рассчитаны на Ubuntu.</p>
+<p>На компьютере с Intel/AMD нужен образ amd64, на Apple Silicon — arm64 и гипервизор с поддержкой этой архитектуры. Уже установленная программа виртуализации подходит, если позволяет создать две ВМ с NAT и общей частной сетью, доступной компьютеру. Названия пунктов её меню могут отличаться.</p>
+<p>Скачать образ: <a href="https://ubuntu.com/download/server">Ubuntu Server</a>. Установка пакетов требует интернета с обеих ВМ; во время защиты интернет приложению не нужен.</p>
+<h2 id="2">2 Схема сети</h2>
+<p>Обеим ВМ нужны <strong>два сетевых адаптера</strong>:</p>
+<ol>
+<li>NAT с DHCP — только для скачивания пакетов и DNS. Проброс портов не настраивайте.</li>
+<li>Одна и та же частная сеть Host-only — для общения компьютера и серверов. На этом адаптере постоянный адрес, без шлюза и DNS.</li>
+</ol>
+<p>В гипервизоре создайте сеть <code>192.168.56.0/24</code>, назначьте компьютеру адрес <code>192.168.56.1</code> и выключите DHCP именно для этой частной сети. NAT DHCP оставьте включенным. Не используйте режим Internal network, если он не даёт компьютеру доступ к ВМ. В программах с другими названиями выберите эквивалент общей частной сети с доступом хоста. Если нельзя назначить эту подсеть, используйте доступную частную /24 и последовательно замените адреса в инструкции и <code>lab.conf</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Узел</th>
+<th>Постоянный адрес</th>
+<th>Для чего нужен</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Компьютер клиента</td>
+<td>192.168.56.1</td>
+<td>Браузер и администрирование SSH</td>
+</tr>
+<tr>
+<td>APP, hostname app-server</td>
+<td>192.168.56.10/24</td>
+<td>SSH 22 и приложение 8000</td>
+</tr>
+<tr>
+<td>DB, hostname db-server</td>
+<td>192.168.56.20/24</td>
+<td>SSH 22 и PostgreSQL 5432 только от APP</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-text">Компьютер 192.168.56.1
+  ├── TCP 22 ──────► APP 192.168.56.10
+  ├── TCP 8000 ────► APP ── TCP 5432 ──► DB 192.168.56.20
+  ├── TCP 22 ──────────────────────────► DB
+  └── TCP 5432 ────────────────────────► DB  ЗАПРЕЩЕНО iptables
+
+APP и DB ── второй, NAT-канал ──► Интернет для apt/pip
+</code></pre>
+<p>SSH на DB разрешён для администрирования. Требование «БД доступна только серверу приложения» относится к порту PostgreSQL 5432, а не к запрету SSH.</p>
+<h2 id="3">3 Создание двух ВМ</h2>
+<p>Создайте <strong>две отдельные</strong> ВМ, подключите установочный ISO и указанные адаптеры. Установите ОС на каждой:</p>
+<ol>
+<li>Выберите обычный Ubuntu Server. Не устанавливайте графическую оболочку и дополнительные серверы из списка featured snaps.</li>
+<li>Первый адаптер оставьте с DHCP. Для второго выберите IPv4 Manual: subnet <code>192.168.56.0/24</code>, address <code>192.168.56.10</code> на APP либо <code>.20</code> на DB. Gateway, name servers и search domains для второго адаптера оставьте пустыми.</li>
+<li>Создайте установочного пользователя <code>student</code> с собственным паролем. Он нужен для первоначальной настройки и входа через консоль.</li>
+<li>Задайте hostname <code>app-server</code> или <code>db-server</code>. Установите OpenSSH server, пока разрешите вход установочного пользователя по паролю. После настройки ключей этот способ будет отключён.</li>
+<li>Завершите установку, отключите ISO и перезагрузите ВМ.</li>
+</ol>
+<p>Проверьте <strong>из консоли каждой ВМ</strong>:</p>
+<pre><code class="language-bash">cat /etc/os-release
+ip -br address
+ip route
+systemctl get-default
+getent hosts archive.ubuntu.com
+</code></pre>
+<p>Ожидаются Ubuntu 24.04, правильный адрес частной сети, маршрут default через NAT, target <code>multi-user.target</code>. Экран входа должен быть текстовым. Адрес NAT может совпадать на двух ВМ при отдельном NAT каждого узла — это не ошибка, общение серверов идёт через <code>.10</code> и <code>.20</code>.</p>
+<p>На компьютере проверьте:</p>
+<pre><code class="language-bash">ping -c 3 192.168.56.10
+ping -c 3 192.168.56.20
+</code></pre>
+<p>В Windows у ping параметр <code>-n 3</code>. Если адресов нет — исправьте сеть в консоли, прежде чем продолжать. При клонировании ВМ должны быть различными MAC-адреса и hostname; проще выполнить две установки.</p>
+<h2 id="4-ssh">4 Ключ SSH и перенос комплекта</h2>
+<p>На <strong>компьютере</strong> создайте отдельный ключ; если файл с таким именем уже есть, используйте его и не перезаписывайте:</p>
+<pre><code class="language-bash">ssh-keygen -t ed25519 -f ~/.ssh/devops_lab2 -C &quot;devops-lab2&quot;
+</code></pre>
+<p>Установите парольную фразу для ключа. <code>devops_lab2</code> — закрытая часть, она остаётся на компьютере; <code>devops_lab2.pub</code> — открытая, её копируем на серверы. Запрос парольной фразы ключа не означает, что включён парольный вход на сервер.</p>
+<p>Распакуйте <code>student-progress-lab2.zip</code> на компьютере. В терминале перейдите в его папку <code>student-progress-lab2</code> (или в клонированный репозиторий), где лежат <code>app</code>, <code>requirements.txt</code> и <code>lab2</code>. На этом этапе входите установочным пользователем <code>student</code>:</p>
+<pre><code class="language-bash">ssh student@192.168.56.10 'mkdir -p ~/student-progress'
+ssh student@192.168.56.20 'mkdir -p ~/student-progress'
+scp -r app scripts lab2 requirements.txt student@192.168.56.10:~/student-progress/
+scp -r app scripts lab2 requirements.txt student@192.168.56.20:~/student-progress/
+scp ~/.ssh/devops_lab2.pub student@192.168.56.10:~/devops_lab2.pub
+scp ~/.ssh/devops_lab2.pub student@192.168.56.20:~/devops_lab2.pub
+</code></pre>
+<p>При первом подключении SSH показывает отпечаток ключа сервера. Сверить его можно в консоли ВМ: <code>sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code>. Запрос пароля сейчас — пароль <code>student</code>.</p>
+<p>Если берёте проект из GitHub, используйте <code>git switch --detach v0.2.0</code>: в старой версии из тега <code>v0.1.0</code> ещё SQLite. URL архива или клонирование не заменяют настройку двух ВМ.</p>
+<h2 id="5">5 Общие настройки и постоянные адреса</h2>
+<p><strong>На обеих ВМ, под student</strong>:</p>
+<pre><code class="language-bash">cd ~/student-progress
+cp lab2/deploy/lab.conf.example lab2/deploy/lab.conf
+ip -br link
+nano lab2/deploy/lab.conf
+</code></pre>
+<p><code>lab.conf</code> — общие несекретные параметры скриптов. Здесь адреса должны совпадать с таблицей сети. <code>LAB_IF</code> — имя <strong>частного, второго</strong> адаптера, например <code>enp0s8</code>, <code>enp0s2</code> или <code>ens4</code>. Не копируйте имя вслепую: определите по выводу <code>ip -br address</code>, на каком интерфейсе <code>.10</code>/<code>.20</code>. На двух ВМ имена могут различаться. В nano сохранить: Ctrl+O, Enter; выйти: Ctrl+X.</p>
+<p>В <strong>консоли APP</strong>, находясь в корне проекта:</p>
+<pre><code class="language-bash">sudo bash lab2/scripts/03-network.sh app
+</code></pre>
+<p>В <strong>консоли DB</strong>:</p>
+<pre><code class="language-bash">sudo bash lab2/scripts/03-network.sh db
+</code></pre>
+<p>Скрипт сохраняет старые netplan-файлы в <code>/root/lab2-network-backup</code>, добавляет постоянный адрес второго адаптера и вызывает <code>netplan try</code>. Если сеть работает, нажмите Enter для подтверждения за 60 секунд. Без подтверждения netplan вернёт рабочую конфигурацию назад. Не добавляйте второй default gateway на частный адаптер.</p>
+<p>Повторно проверьте <code>ip -br address</code> и <code>ip route</code>. Если вручную меняли IP в <code>lab.conf</code>, он должен быть из выбранной /24; маска в сетевом скрипте — <code>/24</code>.</p>
+<h2 id="6-ssh">6 Администратор и SSH только по ключам</h2>
+<p><strong>В консоли каждой ВМ</strong>, под student:</p>
+<pre><code class="language-bash">cd ~/student-progress
+sudo bash lab2/scripts/01-admin.sh ~/devops_lab2.pub
+</code></pre>
+<p>На вопрос о сохранении текущих правил iptables при установке пакета можно ответить No: рабочие правила будут применены в разделе 9. Скрипт создаёт <code>labadmin</code>, добавляет его в sudo и устанавливает публичный ключ с правами 700 на <code>.ssh</code> и 600 на <code>authorized_keys</code>. Задайте локальный пароль <code>labadmin</code> — он нужен для sudo и консоли, а SSH будет принимать только ключ.</p>
+<p>На <strong>компьютере откройте новые терминалы</strong>, не закрывая консоли:</p>
+<pre><code class="language-bash">ssh -i ~/.ssh/devops_lab2 labadmin@192.168.56.10
+ssh -i ~/.ssh/devops_lab2 labadmin@192.168.56.20
+</code></pre>
+<p>Внутри каждого нового подключения выполните <code>sudo -v</code>. Убедитесь, что работает ключ и подходит пароль sudo. Затем <strong>из консолей под student</strong> перенесите комплект в домашний каталог нового администратора:</p>
+<pre><code class="language-bash">sudo cp -R ~/student-progress /home/labadmin/
+sudo chown -R labadmin:labadmin /home/labadmin/student-progress
+</code></pre>
+<p>В уже проверенном <strong>SSH-сеансе под labadmin</strong> на каждой ВМ:</p>
+<pre><code class="language-bash">cd ~/student-progress
+sudo bash lab2/scripts/02-ssh.sh
+</code></pre>
+<p>После этого SSH разрешает только <code>labadmin</code>, root-вход и оба парольных способа аутентификации запрещены. Для Ubuntu сохранён штатный режим socket activation SSH: настройки порта и сокета скрипт не меняет.</p>
+<p>Снова откройте <strong>новые подключения с компьютера</strong> и проверьте вход. Ожидаемые проверки запретов:</p>
+<pre><code class="language-bash">ssh -i ~/.ssh/devops_lab2 root@192.168.56.10
+ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password,keyboard-interactive labadmin@192.168.56.10
+</code></pre>
+<p>Обе команды должны закончиться отказом. Повторите для <code>.20</code>. Установочный <code>student</code> останется для локальной консоли; SSH ему уже запрещён. Не блокируйте консольный доступ до завершения настройки.</p>
+<p>С этого места все серверные команды выполняются под <code>labadmin</code> из <code>~/student-progress</code>.</p>
+<h2 id="7-db">7 Настройка DB</h2>
+<p>На <strong>DB</strong>:</p>
+<pre><code class="language-bash">cd ~/student-progress
+sudo bash lab2/scripts/04-db.sh
+sudo systemctl status postgresql@16-main --no-pager
+sudo -u postgres psql -d vedomost -c '\dt'
+</code></pre>
+<p>Скрипт устанавливает PostgreSQL 16, создаёт БД <code>vedomost</code> и роль <code>vedomost_app</code>. Таблицы принадлежат <code>postgres</code>, а <code>vedomost_app</code> получает CONNECT к БД, USAGE к схеме и последовательностям, SELECT/INSERT/UPDATE/DELETE к таблицам. У роли нет superuser, CREATEDB, CREATEROLE, прав создания таблиц и владения объектами.</p>
+<p>PostgreSQL слушает <code>127.0.0.1</code> и <code>192.168.56.20</code>, а <code>pg_hba.conf</code> принимает сетевой вход только в <code>vedomost</code>, только ролью <code>vedomost_app</code> и только с <code>192.168.56.10/32</code>, через SCRAM-SHA-256. Администрирование postgres идёт локально через peer.</p>
+<p>Случайный пароль БД создаётся на DB и сохраняется в <code>/root/lab2-db.secret</code> с правами 600. Он не входит в архив и Git. Получите его:</p>
+<pre><code class="language-bash">sudo cat /root/lab2-db.secret
+</code></pre>
+<p>Скопируйте одну строку из 48 символов для следующего шага. Не прикладывайте её к отчёту или скриншоту. Повторный запуск использует тот же секрет и не очищает таблицы; не удаляйте этот файл, иначе при повторной настройке сменится пароль роли и потребуется исправить APP. Скрипт предназначен для свежей учебной ВМ: он заменяет <code>pg_hba.conf</code> и сохраняет исходник как <code>lab2-original-pg_hba.backup</code>.</p>
+<h2 id="8-app">8 Настройка APP</h2>
+<p>На <strong>APP</strong>:</p>
+<pre><code class="language-bash">cd ~/student-progress
+sudo bash lab2/scripts/05-app.sh
+</code></pre>
+<p>Когда скрипт попросит пароль БД, вставьте строку из предыдущего шага. При вводе символы не отображаются. APP должен уже видеть DB по частной сети. Скрипт ставит Python и зависимости в <code>/opt/vedomost/.venv</code>, создаёт системного пользователя <code>vedomost</code> без оболочки и sudo, создаёт администратора приложения и включает службу.</p>
+<p>Настройки записываются отдельно от исходников в <code>/etc/vedomost/app.env</code>:</p>
+<ul>
+<li><code>DATABASE_URL</code> — подключение к PostgreSQL;</li>
+<li><code>ADMIN_LOGIN</code> и <code>ADMIN_PASSWORD</code> — создание первого администратора;</li>
+<li><code>APP_HOST</code>, <code>APP_PORT</code> — адрес и порт службы;</li>
+<li><code>LOG_LEVEL</code>, <code>UVICORN_LOG_LEVEL</code> — подробность журналов.</li>
+</ul>
+<p>Повторный запуск не перезаписывает этот файл и не меняет пароль существующего администратора. При смене адресов исправьте и <code>lab.conf</code>, и <code>app.env</code>/настройки DB; одного изменения шаблона недостаточно.</p>
+<p>Получите пароль <strong>интерфейса</strong> на APP:</p>
+<pre><code class="language-bash">sudo grep '^ADMIN_PASSWORD=' /etc/vedomost/app.env
+</code></pre>
+<p>Это другой пароль, не пароль БД и не sudo. На <strong>компьютере</strong> откройте <code>http://192.168.56.10:8000</code>, войдите как <code>admin</code> и этим паролем. Проверка БД: <code>http://192.168.56.10:8000/api/health</code>, документация API: <code>http://192.168.56.10:8000/docs</code>.</p>
+<p>Используйте вымышленные данные. HTTP и <code>COOKIE_SECURE=false</code> здесь выбраны для изолированной учебной сети. Для размещения в интернете потребуется HTTPS; данная лабораторная не открывает сайт в интернет.</p>
+<p>Чтобы создать пример группы, студентов, преподавателя и оценок, на <strong>APP</strong>:</p>
+<pre><code class="language-bash">cd /opt/vedomost
+sudo -u vedomost env APP_ENV_FILE=/etc/vedomost/app.env PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m scripts.seed_demo
+</code></pre>
+<p>Необязательный скрипт можно запускать повторно. Демонстрационному преподавателю задаётся случайный пароль; для входа преподавателем создайте его через интерфейс администратора.</p>
+<h2 id="9-firewall-iptables">9 Firewall именно iptables</h2>
+<p>Применяйте правила <strong>в консолях ВМ</strong>. Они заменяют filter-правила INPUT/FORWARD/OUTPUT, поэтому скрипт предназначен для новых выделенных учебных машин без других сервисов. UFW/firewalld одновременно не используйте. Если UFW включён на свежей ВМ, выключите <code>sudo ufw disable</code> в консоли. Не применяйте эти правила к рабочему серверу с другими задачами.</p>
+<p><strong>APP</strong>:</p>
+<pre><code class="language-bash">cd ~/student-progress
+sudo bash lab2/scripts/06-firewall.sh app
+</code></pre>
+<p><strong>DB</strong>:</p>
+<pre><code class="language-bash">cd ~/student-progress
+sudo bash lab2/scripts/06-firewall.sh db
+</code></pre>
+<p>На каждой машине <code>iptables-apply</code> и <code>ip6tables-apply</code> запросят подтверждение <code>y</code>. Не подтвердите за 60 секунд — соответствующие правила откатятся. Подтвердите оба набора, после чего скрипт сохранит их в <code>/etc/iptables/rules.v4</code> и <code>rules.v6</code> и включит загрузку через <code>netfilter-persistent</code>.</p>
+<p>Входящие соединения по умолчанию запрещены. Разрешены loopback, ответы уже установленным соединениям, ответы DHCP для NAT, ping из частной сети, SSH из частной сети; на APP дополнительно порт 8000 от клиента, на DB — 5432 только от APP. FORWARD запрещён, исходящие разрешены для apt/pip/DNS и соединения APP с DB. IPv6 не открывает обход: новые внешние входящие IPv6-соединения запрещены. <code>iptables</code> может показывать backend <code>nf_tables</code> — это допустимо: настройка выполняется командами iptables, как требует задание.</p>
+<p>На <strong>компьютере</strong>:</p>
+<pre><code class="language-bash">curl --noproxy '*' http://192.168.56.10:8000/api/health
+nc -vz -w 3 192.168.56.20 5432
+</code></pre>
+<p>Первое должно вернуть <code>status: ok</code>, второе — timeout/неуспех. В PowerShell вместо nc можно использовать <code>Test-NetConnection 192.168.56.20 -Port 5432</code> и получить <code>TcpTestSucceeded: False</code>.</p>
+<p>На <strong>APP</strong>:</p>
+<pre><code class="language-bash">nc -vz -w 3 192.168.56.20 5432
+</code></pre>
+<p>Здесь ожидается <code>succeeded</code>. Это и есть доказательство доступности только серверу приложения: с одного узла порт работает, с другого — нет. Один неудачный запрос без успешного контроля с APP ничего не доказывает. Компьютер клиента — посторонний относительно APP узел. Если преподаватель требует третью Linux-ВМ, создайте её в той же частной сети с <code>.30/24</code> и повторите отрицательную проверку с неё.</p>
+<h2 id="10">10 Управление службой и права</h2>
+<p>На <strong>APP</strong>:</p>
+<pre><code class="language-bash">sudo systemctl start vedomost
+sudo systemctl stop vedomost
+sudo systemctl restart vedomost
+sudo systemctl enable vedomost
+sudo systemctl status vedomost --no-pager
+sudo journalctl -u vedomost -n 50 --no-pager
+</code></pre>
+<p><code>enable</code> включает старт при загрузке, <code>start</code> запускает сейчас. В unit-файле есть <code>Restart=on-failure</code> и <code>RestartSec=5s</code>. <code>systemctl stop</code> — штатная остановка и не должна вызывать автоматический рестарт. <code>StartLimitIntervalSec=0</code> позволяет продолжать попытки старта при длительном сбое. Служба не зависит от локального <code>postgresql.service</code>: база находится на <strong>другой машине</strong>.</p>
+<p>Проверьте права:</p>
+<pre><code class="language-bash">sudo systemctl show vedomost -p User -p MainPID -p Restart -p RestartUSec
+ps -eo user,pid,ppid,args | grep '[u]vicorn'
+stat -c '%U:%G %a %n' /opt/vedomost /etc/vedomost /etc/vedomost/app.env
+sudo -u vedomost test ! -w /opt/vedomost/app/main.py &amp;&amp; echo 'Исходники защищены от записи'
+sudo -u nobody test ! -r /etc/vedomost/app.env &amp;&amp; echo 'Секреты недоступны посторонним'
+cd ~/student-progress
+sudo install -m 644 lab2/scripts/08-check-db-rights.py /tmp/lab2-rights.py
+sudo -u vedomost /opt/vedomost/.venv/bin/python /tmp/lab2-rights.py
+</code></pre>
+<p>Процесс должен принадлежать <code>vedomost</code>. Исходники и окружение принадлежат root, пользователь приложения не может их переписать. <code>/etc/vedomost</code> имеет <code>root:vedomost 750</code>, <code>app.env</code> — <code>root:vedomost 640</code>. Приложению нужен доступ на чтение своих настроек, посторонним пользователям — нет. Служба дополнительно ограничена <code>NoNewPrivileges</code>, <code>ProtectSystem=strict</code> и пустым набором capabilities.</p>
+<p>Пароли не передаются параметрами команд, не хранятся в исходниках и не включаются в Git. В CI есть исключительно одноразовые тестовые пароли для временной БД, не используемые на ВМ.</p>
+<h2 id="11">11 Действия на защите</h2>
+<p>Подробные команды и ожидаемые результаты находятся в <a href="docs/DEFENSE.html">DEFENSE.md</a>. Пройдите их заранее. В том числе нужно перезагрузить обе ВМ и проверить сайт, остановить DB и получить HTTP 503, найти PID/порт/журнал, аварийно завершить приложение, изменить параметр службы с восстановлением и показать блокировку 5432 с компьютера.</p>
+<p>Обычная диагностика:</p>
+<pre><code class="language-bash"># APP
+cd ~/student-progress
+sudo bash lab2/scripts/07-diagnose.sh app
+# DB — в другом терминале
+cd ~/student-progress
+sudo bash lab2/scripts/07-diagnose.sh db
+</code></pre>
+<p>Приложение остаётся <code>active</code> при остановленной БД, а <code>/api/health</code> возвращает 503. Это осознанная модель: процесс работает, его зависимость недоступна. После запуска DB новые запросы снова подключаются без ручного перезапуска APP. Состояние процесса и готовность приложения — разные проверки.</p>
+<h2 id="12-">12 Если что-то не работает</h2>
+<table>
+<thead>
+<tr>
+<th>Симптом</th>
+<th>Что проверить</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SSH timeout</td>
+<td>ВМ включена, общая частная сеть, правильный IP, правила iptables; откройте консоль</td>
+</tr>
+<tr>
+<td>SSH Permission denied</td>
+<td>Пользователь labadmin, ключ <code>-i ~/.ssh/devops_lab2</code>, права <code>.ssh</code> 700 и authorized_keys 600</td>
+</tr>
+<tr>
+<td>sudo просит пароль</td>
+<td>Нужен локальный пароль labadmin, а не пароль ключа, БД или сайта</td>
+</tr>
+<tr>
+<td>apt/pip не скачивает пакеты</td>
+<td><code>ip route</code>, <code>getent hosts archive.ubuntu.com</code>; default должен идти через NAT</td>
+</tr>
+<tr>
+<td>netplan не принимает YAML</td>
+<td><code>sudo netplan generate</code>, отступы пробелами, правильное имя второго адаптера</td>
+</tr>
+<tr>
+<td>APP health 503</td>
+<td>DB включена? <code>nc</code> с APP на <code>.20:5432</code>, <code>pg_lsclusters</code>, <code>journalctl</code> DB; затем пароль в app.env и правило pg_hba</td>
+</tr>
+<tr>
+<td>Connection refused</td>
+<td>Обычно нет слушателя: <code>sudo ss -lntp</code>, статус соответствующей службы</td>
+</tr>
+<tr>
+<td>Timeout на 5432 с клиента</td>
+<td>Это ожидаемый результат, если с APP порт доступен</td>
+</tr>
+<tr>
+<td>Status active, но сайт недоступен</td>
+<td>Проверяйте health, адрес привязки APP_HOST и firewall, а не только status</td>
+</tr>
+<tr>
+<td>APP restart loop</td>
+<td><code>journalctl -u vedomost -n 80</code>, права app.env, зависимости venv, корректность параметров unit</td>
+</tr>
+<tr>
+<td>ADMIN_PASSWORD поменяли, вход старый</td>
+<td>Пароль действует при первом создании; смена env не переписывает существующую запись</td>
+</tr>
+<tr>
+<td>Проверка прав не читает скрипт</td>
+<td>Выполните <code>sudo install -m 644 lab2/scripts/08-check-db-rights.py /tmp/lab2-rights.py</code>, затем запустите его от vedomost</td>
+</tr>
+</tbody>
+</table>
+<p>При потере сети восстанавливайтесь через <strong>консоль ВМ</strong>. Для отката firewall к состоянию перед последним запуском:</p>
+<pre><code class="language-bash">sudo sh -c 'iptables-restore &lt; /root/lab2-firewall-backup/before.v4'
+sudo sh -c 'ip6tables-restore &lt; /root/lab2-firewall-backup/before.v6'
+</code></pre>
+<p>Это временный откат; после исправления повторите <code>06-firewall.sh</code>, иначе после перезагрузки загрузятся ранее сохранённые правила. Если ошиблись в файле сети, исправьте <code>/etc/netplan/99-lab2.yaml</code> и выполните <code>sudo netplan try</code>; резервные исходники находятся в <code>/root/lab2-network-backup</code>.</p>
+<h2 id="13">13 Что сдавать</h2>
+<p>Сдайте репозиторий/коммит с исходниками и <code>lab2</code>, архив и подтверждения реально выполненных проверок. В задании нет требования публиковать секреты или образы дисков. Создание ВМ и команды на защите выполняются на ваших серверах; наличие архива само по себе не подтверждает развертывание.</p>
+<p>Шаблон фиксации результатов — <a href="docs/RESULTS.html">RESULTS.md</a>; соответствие всем 13 пунктам — <a href="docs/REQUIREMENTS.html">REQUIREMENTS.md</a>. Не отмечайте проверку успешной до выполнения. При необходимости сделайте снимки экранов с hostname, временем, выводом команд и статусом; не снимайте app.env и пароли.</p>
+<p>В исходной первой лабораторной используется SQLite; эта версия заменяет СУБД на PostgreSQL в рамках Lab 2. Старый <code>data/progress.sqlite3</code> автоматически не импортируется и не удаляется. Для новой учебной установки используются чистая БД и вымышленные демоданные; сохраните старый файл отдельно, если он нужен.</p>
+<p>Официальная справка: <a href="https://documentation.ubuntu.com/server/how-to/security/openssh-server/">OpenSSH в Ubuntu</a>, <a href="https://netplan.readthedocs.io/en/stable/examples/">статический адрес Netplan</a>, <a href="https://www.postgresql.org/docs/16/auth-pg-hba-conf.html">доступ PostgreSQL</a>, <a href="https://www.postgresql.org/docs/16/ddl-priv.html">права PostgreSQL</a>, <a href="https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html">systemd.service</a>.</p>
+<h2 id="14">14 Пересборка инструкции и архива</h2>
+<p>Готовая HTML-инструкция открывается двойным щелчком по <code>lab2/README.html</code>, интернет
+для чтения не нужен. Исходная инструкция находится в README.md. После правок из корня проекта:</p>
+<pre><code class="language-bash">python -m pip install -r lab2/requirements-docs.txt
+python lab2/scripts/build_guide.py
+python lab2/scripts/package.py
+</code></pre>
+<p>Создаются <code>student-progress-lab2.zip</code> и файл контрольной суммы <code>.zip.sha256</code>.
+В архив попадают только явно разрешённые исходники, инструкции и шаблоны; <code>.git</code>,
+локальные настройки, настоящие пароли, базы и виртуальные окружения не копируются.
+Внутри архива MANIFEST.sha256 содержит контрольные суммы включённых файлов.
+На ВМ скрипты запускаются через <code>sudo bash</code>, поэтому не зависят от сохранения
+исполняемого бита при распаковке ZIP.</p></main></html>
