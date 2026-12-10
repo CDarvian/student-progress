@@ -36,7 +36,8 @@ students → make restore: снимки всех восьми таблиц со�
 
 Первый CI выявил несовпадение основной версии клиента pg_restore на Ubuntu
 и сервера PostgreSQL 16 (transaction_timeout). В workflow явно выбран пакет
-postgresql-client-16 и его bin в PATH; тесты и пороги не менялись.
+postgresql-client-16 и его bin в PATH, runner закреплён на Ubuntu 24.04
+(в Ubuntu 26.04 этого пакета в штатном репозитории уже нет); тесты и пороги не менялись.
 
 ## Git-процесс
 
