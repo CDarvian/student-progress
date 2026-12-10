@@ -42,12 +42,18 @@ postgresql-client-16 и его bin в PATH, runner закреплён на Ubunt
 ## Git-процесс
 
 Задача: https://github.com/CDarvian/student-progress/issues/15.
-Feature-PR: https://github.com/CDarvian/student-progress/pull/16 → develop.
+Feature-PR: https://github.com/CDarvian/student-progress/pull/16 → develop, принят
+merge-коммитом 94c0259 после успешного CI финального feature-коммита 4e9a8a7.
 Базовый контур: 77af32e; функциональное изменение после полного verify: a9b325d.
 Результаты CI и итоговый выпуск фиксируются на GitHub; выпуск выполняется только
-после зелёных проверок. Запланированный аннотированный тег лабораторной: v0.3.0.
+после зелёных проверок. Выпуск: release/0.3.0 → PR в main, затем PR main → develop;
+аннотированный тег лабораторной v0.3.0 ставится на проверенный main.
 
 CI feature-ветки на Ubuntu 24.04 прошёл для Python 3.12 и 3.14: 72 теста,
 96,69% покрытия, четыре KILLED; отчёты сохранены в artifacts Checks.
 Runner принудительно задаёт APP_ENV_FILE=/dev/null для тестируемых служебных команд,
 чтобы bootstrap-проверка также не читала рабочий .env.
+
+Проверки финальной feature-ветки:
+https://github.com/CDarvian/student-progress/actions/runs/48667570871
+(Python 3.12 и 3.14, оба задания success).
