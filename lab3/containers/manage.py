@@ -199,21 +199,51 @@ def gate():
                 assert all(value != "0" for value in uid_line.split()[1:])
                 assert state["HostConfig"]["Memory"] > 0 and state["HostConfig"]["NanoCpus"] > 0
                 assert state["State"]["Health"]["Status"] == "healthy"
+                assert state["HostConfig"]["LogConfig"]["Config"] == {
+                    "max-size": "10m",
+                    "max-file": "3",
+                }
                 if service != "nginx":
                     assert not any(state["NetworkSettings"]["Ports"].values())
             passed("Non-root PID 1, healthchecks, resource limits, only proxy published")
             nodes = {request(url + "/api/health")[1]["X-Instance-ID"] for _ in range(12)}
             assert nodes == {"app1", "app2"}, nodes
-            password = dict(line.split("=", 1) for line in envfile.read_text().splitlines())[
-                "ADMIN_PASSWORD"
-            ]
+            settings = dict(line.split("=", 1) for line in envfile.read_text().splitlines())
+            image_id = stack.inspect("app1")["Image"]
+            image_metadata = run(["docker", "image", "inspect", image_id])
+            history = run(["docker", "history", "--no-trunc", image_id])
+            for key in ("POSTGRES_PASSWORD", "APP_DB_PASSWORD", "ADMIN_PASSWORD"):
+                assert settings[key].encode() not in image_metadata + history
+            stack.compose(
+                "exec",
+                "-T",
+                "app1",
+                "python",
+                "-c",
+                "from pathlib import Path; assert not list(Path('/opt/progress').rglob('.env*'))",
+            )
+            passed("Runtime secrets absent from image metadata/history and image filesystem")
+            password = settings["ADMIN_PASSWORD"]
             _, headers = request(url + "/api/auth/login", {"login": "admin", "password": password})
             cookie = headers["Set-Cookie"].split(";", 1)[0]
             for _ in range(4):
                 request(url + "/api/auth/me", cookie=cookie)
             passed("Round-robin instance headers and shared database sessions")
             marker = "container-check-" + secrets.token_hex(8)
-            stack.sql(f"INSERT INTO groups(name) VALUES('{marker}')")
+            stack.sql(f"""
+                WITH g AS (INSERT INTO groups(name) VALUES('{marker}') RETURNING id),
+                t AS (INSERT INTO users(login,full_name,password_hash,role)
+                    SELECT 'container_teacher','Test Teacher',password_hash,'teacher'
+                    FROM users WHERE login='admin' RETURNING id),
+                s AS (INSERT INTO students(full_name,record_book,group_id)
+                    SELECT 'Test Student','container-001',id FROM g RETURNING id),
+                subject AS (INSERT INTO subjects(name,semester,group_id,teacher_id)
+                    SELECT 'Containers',1,g.id,t.id FROM g,t RETURNING id),
+                e AS (INSERT INTO enrollments(student_id,subject_id)
+                    SELECT s.id,subject.id FROM s,subject RETURNING id)
+                INSERT INTO grades(enrollment_id,assessment,value,attempt,graded_on,author_id)
+                    SELECT e.id,'exam',5,1,CURRENT_DATE::text,t.id FROM e,t;
+            """)
             before = stack.snapshot()
             stack.compose(
                 "up", "-d", "--force-recreate", "--wait", "--wait-timeout", "180", capture=False
