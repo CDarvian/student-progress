@@ -1,6 +1,6 @@
 # Лабораторная №4: контейнеры
 
-Все материалы №4 находятся в `lab3/containers`; материалы №3 в `lab3` сохранены.
+Все материалы №4 находятся в `lab4`; материалы №3 в `lab3` сохранены.
 Корневой Makefile и `.github/workflows/containers.yml` подключают новый контур.
 
 Полная пошаговая демонстрация: [DEFENSE.md](DEFENSE.md).
@@ -35,7 +35,7 @@ make container-up
 curl -i http://127.0.0.1:8080/api/health
 ```
 
-`container-init` создаёт `lab3/containers/.env` с тремя случайными паролями,
+`container-init` создаёт `lab4/.env` с тремя случайными паролями,
 правами 0600 и HTTP_PORT=8080; существующий файл не заменяется. Приложение
 доступно через `http://127.0.0.1:8080`; логин `admin`, пароль в локальном файле.
 Для браузера на рабочем компьютере используется SSH tunnel, см. DEFENSE.
@@ -50,7 +50,7 @@ loopback-порт. Проверка не использует демонстра
 SIGTERM, балансировку, общую сессию и доступность при отказе app1.
 После восстановления повторно выполняет миграции и читает данные DML-ролью.
 
-Успех записывается в `lab3/reports/containers/passed.json`: Linux platform,
+Успех записывается в `lab4/reports/passed.json`: Linux platform,
 пройденные этапы, длительность, SHA-256 входных файлов и локальных настроек.
 Секретов в отчёте нет. `container-up` отказывается выполнять build/up без
 такого успеха или после изменения исходников, Dockerfile, Compose, lock,
@@ -65,8 +65,8 @@ SIGTERM, балансировку, общую сессию и доступнос
 | `make container-check` | Полный обязательный прогон на Linux VM |
 | `make container-up` | Проверяет отпечаток успешного прогона, собирает и применяет окружение |
 | `make container-down` | Останавливает окружение, volumes сохраняются |
-| `make container-backup FILE=lab3/backups/demo.dump` | pg_dump custom, новый файл 0600 |
-| `make container-restore FILE=lab3/backups/demo.dump` | pg_restore в новый restoredata и миграции |
+| `make container-backup FILE=lab4/backups/demo.dump` | pg_dump custom, новый файл 0600 |
+| `make container-restore FILE=lab4/backups/demo.dump` | pg_restore в новый restoredata и миграции |
 
 Существующий файл резервной копии не заменяется. Существующий recovery volume
 не перезаписывается. `container-restore` не переключает рабочее приложение на

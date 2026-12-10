@@ -14,9 +14,9 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from lab3.containers.policy import HERE, ROOT, check
+from lab4.policy import HERE, ROOT, check
 
-REPORTS = ROOT / "lab3/reports/containers"
+REPORTS = ROOT / "lab4/reports"
 RECEIPT = REPORTS / "passed.json"
 ENV_FILE = HERE / ".env"
 
@@ -180,7 +180,7 @@ def gate():
     RECEIPT.unlink(missing_ok=True)
     check()
     checked_sources = fingerprint()
-    run([os.sys.executable, "-m", "unittest", "lab3.containers.test_policy"], capture=False)
+    run([os.sys.executable, "-m", "unittest", "lab4.test_policy"], capture=False)
     if platform.system() != "Linux":
         raise RuntimeError("Full container-check must run on the Linux VM (not the macOS host)")
     if shutil.which("docker") is None:
@@ -350,7 +350,7 @@ def gate():
                 "app1",
                 "python",
                 "-c",
-                "import lab3.containers.runtime, os, psycopg; "
+                "import lab4.runtime, os, psycopg; "
                 "db=psycopg.connect(os.environ['DATABASE_URL']); "
                 "print(db.execute('SELECT name FROM groups').fetchall())",
             )
@@ -417,7 +417,7 @@ def operate(action, filename):
         stack.compose("--profile", "recovery", "down", capture=False)
     elif action == "backup":
         if not filename:
-            raise RuntimeError("Specify FILE=lab3/backups/name.dump (must not exist)")
+            raise RuntimeError("Specify FILE=lab4/backups/name.dump (must not exist)")
         path = Path(filename)
         path.parent.mkdir(parents=True, exist_ok=True)
         content = stack.compose(
@@ -437,7 +437,7 @@ def operate(action, filename):
         print(f"Backup created: {path}")
     elif action == "restore":
         if not filename:
-            raise RuntimeError("Specify FILE=lab3/backups/name.dump")
+            raise RuntimeError("Specify FILE=lab4/backups/name.dump")
         # Refuse to overwrite any existing recovery volume.
         existing = run(
             ["docker", "volume", "ls", "-q", "--filter", "name=^progresslab4_restoredata$"]

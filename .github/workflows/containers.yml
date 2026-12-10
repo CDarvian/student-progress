@@ -31,4 +31,4 @@ jobs:
         if: always()
         with:
           name: lab4-container-evidence
-          path: lab3/reports/containers/
+          path: lab4/reports/

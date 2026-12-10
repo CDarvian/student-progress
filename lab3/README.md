@@ -117,8 +117,3 @@ Alembic хранит текущую ревизию в `alembic_version`; обн�
 Роли не входят в pg_dump: в другом кластере сначала создайте необходимые роли/grants.
 До первого перехода с Lab 2 сохраняйте копию прямой командой pg_dump; после перехода
 применяйте make backup/restore. Подробная проверка повреждения и восстановления — в DEFENSE.md.
-
-## Лабораторная №4
-
-Контейнерное окружение, Nginx, две реплики и автоматический gate: [containers/README.md](containers/README.md).
-Подробная демонстрация на Linux VM: [containers/DEFENSE.md](containers/DEFENSE.md).

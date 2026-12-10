@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 import yaml
 
-from lab3.containers.policy import HERE, check, validate
+from lab4.policy import HERE, check, validate
 
 
 class PolicyTests(unittest.TestCase):
@@ -68,7 +68,7 @@ class PolicyTests(unittest.TestCase):
                     validate(self.config, *files)
 
     def test_apply_rejects_missing_or_stale_receipt(self):
-        from lab3.containers import manage
+        from lab4 import manage
 
         with tempfile.TemporaryDirectory() as directory:
             envfile = Path(directory) / ".env"

@@ -12,9 +12,9 @@
 !lab3/scripts/
 !lab3/scripts/__init__.py
 !lab3/scripts/migrate.py
-!lab3/containers/
-!lab3/containers/runtime.py
-!lab3/containers/requirements.lock
+!lab4/
+!lab4/runtime.py
+!lab4/requirements.lock
 **/__pycache__/
 **/*.pyc
 **/.env

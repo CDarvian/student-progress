@@ -6,7 +6,7 @@ from pathlib import Path
 import yaml
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
+ROOT = HERE.parent
 SERVICES = {"db", "migrate", "app1", "app2", "nginx", "db-restore"}
 USERS = {"db": "999:999", "db-restore": "999:999", "nginx": "101:101"}
 COMMON = {
@@ -111,18 +111,13 @@ def validate(config, dockerfile, ignore, lock, nginx):
         if name in {"app1", "app2", "migrate"}:
             require(image == "progress-app:${APP_IMAGE_TAG:-lab4}", f"{name}: local version tag")
             require(
-                service.get("build")
-                == {"context": "../..", "dockerfile": "lab3/containers/Dockerfile"},
+                service.get("build") == {"context": "..", "dockerfile": "lab4/Dockerfile"},
                 f"{name}: build context",
             )
             require("entrypoint" not in service, f"{name}: entrypoint override")
             require(
                 service.get("command")
-                == (
-                    ["python", "-m", "lab3.containers.runtime", "migrate"]
-                    if name == "migrate"
-                    else None
-                ),
+                == (["python", "-m", "lab4.runtime", "migrate"] if name == "migrate" else None),
                 f"{name}: command override",
             )
         else:

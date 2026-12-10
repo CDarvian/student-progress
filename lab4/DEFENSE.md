@@ -45,10 +45,10 @@ bash lab3/scripts/setup.sh --dependencies-only
 ## 2. Показать исходную конфигурацию
 
 ```bash
-cat lab3/containers/Dockerfile
-cat lab3/containers/Dockerfile.dockerignore
-cat lab3/containers/compose.yaml
-cat lab3/containers/nginx.conf
+cat lab4/Dockerfile
+cat lab4/Dockerfile.dockerignore
+cat lab4/compose.yaml
+cat lab4/nginx.conf
 make container-policy
 ```
 
@@ -64,7 +64,7 @@ pgdata, DML-роль, healthcheck, завершение migrate до старт�
 make container-init
 # Повторный init для существующего .env закономерно откажет; файл не удалять.
 make container-check
-cat lab3/reports/containers/passed.json
+cat lab4/reports/passed.json
 make container-up
 ```
 
@@ -73,7 +73,7 @@ make container-up
 возвращения реплики; затем `Container gate PASSED` и код 0.
 Gate использует одноразовые данные, демонстрационный запуск создаётся отдельно.
 Если gate падает, `container-up` не должен применяться. Причина — в выводе,
-полный журнал контейнеров сохраняется в `lab3/reports/containers/failure.log`.
+полный журнал контейнеров сохраняется в `lab4/reports/failure.log`.
 Не удаляйте/не ослабляйте проверки; исправьте причину и повторите gate.
 
 Для ручного исследования определите функцию (только для этого терминала):
@@ -81,7 +81,7 @@ Gate использует одноразовые данные, демонстр�
 ```bash
 dc() {
   docker compose --project-name progresslab4 \
-    --env-file lab3/containers/.env -f lab3/containers/compose.yaml "$@"
+    --env-file lab4/.env -f lab4/compose.yaml "$@"
 }
 dc ps -a
 curl -i http://127.0.0.1:8080/api/health
@@ -98,7 +98,7 @@ ssh -N -L 8080:127.0.0.1:8080 USER@VM_IP
 ```
 
 Откройте `http://127.0.0.1:8080`, войдите как `admin`. Пароль посмотрите локально
-на VM в `lab3/containers/.env`, не вставляйте файл в отчёт или Git. После входа
+на VM в `lab4/.env`, не вставляйте файл в отчёт или Git. После входа
 создайте учебную группу, преподавателя, студента, дисциплину и оценку через UI.
 Это позволит показать сохранение именно предметных данных, дополнительно к автотесту.
 
@@ -187,9 +187,9 @@ done
 Выберите новое имя файла (существующая копия не перезаписывается):
 
 ```bash
-make container-backup FILE=lab3/backups/defense-lab4.dump
-ls -l lab3/backups/defense-lab4.dump
-make container-restore FILE=lab3/backups/defense-lab4.dump
+make container-backup FILE=lab4/backups/defense-lab4.dump
+ls -l lab4/backups/defense-lab4.dump
+make container-restore FILE=lab4/backups/defense-lab4.dump
 dc --profile recovery ps -a
 docker volume inspect progresslab4_pgdata progresslab4_restoredata --format '{{.Name}}'
 dc exec -T db-restore psql -U progress_owner -d progress -c \
@@ -211,8 +211,8 @@ volume уже существует. Не удаляйте его без пров
 комментария Dockerfile. Перед правкой baseline gate уже должен быть зелёным.
 
 ```bash
-cp lab3/containers/Dockerfile /tmp/lab4-Dockerfile.before
-printf '\n# Defense: checked environment change\n' >> lab3/containers/Dockerfile
+cp lab4/Dockerfile /tmp/lab4-Dockerfile.before
+printf '\n# Defense: checked environment change\n' >> lab4/Dockerfile
 make container-up
 ```
 
@@ -232,7 +232,7 @@ make container-up
 Для возврата Dockerfile после демонстрации:
 
 ```bash
-cp /tmp/lab4-Dockerfile.before lab3/containers/Dockerfile
+cp /tmp/lab4-Dockerfile.before lab4/Dockerfile
 make container-check
 make container-up
 ```
@@ -246,7 +246,7 @@ make container-up
 git log --oneline --graph --decorate -20
 git show --no-patch v0.4.0
 git status --short
-git check-ignore lab3/containers/.env lab3/backups/defense-lab4.dump
+git check-ignore lab4/.env lab4/backups/defense-lab4.dump
 make container-down
 ```
 
