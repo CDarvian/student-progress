@@ -137,6 +137,10 @@ class Stack:
             for table in tables
         }
 
+    def url(self):
+        binding = self.inspect("nginx")["NetworkSettings"]["Ports"]["8080/tcp"][0]
+        return f"http://127.0.0.1:{binding['HostPort']}"
+
     def inspect(self, service):
         cid = self.compose("ps", "-aq", service).decode().strip()
         return json.loads(run(["docker", "inspect", cid]))[0]
@@ -182,8 +186,7 @@ def gate():
             stack.compose("config", "--quiet")
             stack.compose("build", "--pull", capture=False)
             stack.compose("up", "-d", "--wait", "--wait-timeout", "180", capture=False)
-            binding = stack.inspect("nginx")["NetworkSettings"]["Ports"]["8080/tcp"][0]
-            url = f"http://127.0.0.1:{binding['HostPort']}"
+            url = stack.url()
             passed("Linux build, healthy startup and migrations")
             for service in ("db", "app1", "app2", "nginx"):
                 state = stack.inspect(service)
@@ -214,11 +217,15 @@ def gate():
             stack.compose(
                 "up", "-d", "--force-recreate", "--wait", "--wait-timeout", "180", capture=False
             )
+            url = stack.url()
+            request(url + "/api/health")
             assert stack.snapshot() == before
             passed("All table data persists after container recreation")
             stack.env["APP_IMAGE_TAG"] = project + "-v2"
             stack.compose("build", "--no-cache", capture=False)
             stack.compose("up", "-d", "--wait", "--wait-timeout", "180", capture=False)
+            url = stack.url()
+            request(url + "/api/health")
             assert stack.inspect("app1")["Config"]["Image"].endswith("-v2")
             assert stack.snapshot() == before
             passed("Clean image rebuild, new image tag rollout and data persistence")
