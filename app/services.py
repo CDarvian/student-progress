@@ -1,10 +1,13 @@
 from datetime import date
 
 from fastapi import HTTPException
+from psycopg import sql
 
 
 def require_row(db, table, row_id):
-    row = db.execute(f"SELECT * FROM {table} WHERE id=%s", (row_id,)).fetchone()
+    row = db.execute(
+        sql.SQL("SELECT * FROM {} WHERE id=%s").format(sql.Identifier(table)), (row_id,)
+    ).fetchone()
     if row is None:
         raise HTTPException(404, "Запись не найдена")
     return dict(row)
