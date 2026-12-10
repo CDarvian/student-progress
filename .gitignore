@@ -30,3 +30,7 @@ lab3/.env.test
 lab3/reports/
 lab3/backups/
 *.dump
+
+# Lab 4 local evidence and backups
+lab4/reports/
+lab4/backups/

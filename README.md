@@ -149,3 +149,8 @@ make run
 [ТЗ в Word](docs/TECHNICAL_SPEC.docx) и [исторические подтверждения](docs/EVIDENCE.md)
 относятся к первой лабораторной и версии `v0.1.0`; изменения Lab 2 описаны отдельно.
 Изменения проходят через Issue → feature → PR в develop → release → main.
+
+## Лабораторная №4
+
+Контейнерное окружение и автоматическая проверка: [lab4/README.md](lab4/README.md).
+Подробная инструкция защиты на Linux VM: [lab4/DEFENSE.md](lab4/DEFENSE.md).
