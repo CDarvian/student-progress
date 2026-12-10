@@ -10,7 +10,7 @@
 
 ## Подготовка
 
-Нужны Python 3.12+, PostgreSQL 16 (сервер и `psql`, `pg_dump`, `pg_restore` в PATH),
+Нужны Python 3.12+, PostgreSQL 16 (сервер и клиентские `psql`, `pg_dump`, `pg_restore` версии 16 в PATH),
 Node.js 22+, Git, make. Контейнеры для работы приложения не нужны.
 На Ubuntu с PostgreSQL 16: `sudo apt install python3-venv postgresql-16 postgresql-client-16 make`.
 Node.js устанавливается отдельно. На macOS клиент PostgreSQL можно добавить в PATH:

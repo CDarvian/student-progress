@@ -228,7 +228,7 @@ cat lab3/docs/QUALITY_POLICY.md
 - Ошибка суффикса: создайте отдельную БД *_lab3_test; не обходите защиту.
 - Connection refused: проверьте сервер, host/port и pg_isready.
 - Permission denied на CREATE ROLE/DATABASE: тестовый владелец не имеет нужных прав.
-- Нет pg_dump/pg_restore: добавьте клиентские утилиты в PATH; версия клиента ≥ версии сервера.
+- Нет pg_dump/pg_restore: добавьте клиентские утилиты в PATH; версия клиента должна совпадать с основной версией сервера (16).
 - FileExistsError на backup: задайте новое имя FILE.
 - Нет archived: выполните make migrate владельцем схемы до запуска нового приложения.
 - Красный тест после правки: исправьте код и повторите полный make verify; порог не снижать.
