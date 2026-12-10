@@ -1,7 +1,11 @@
 """Policy regression tests: unsafe changes must fail before Docker is used."""
 
 import copy
+import json
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 import yaml
 
@@ -31,6 +35,7 @@ class PolicyTests(unittest.TestCase):
             ("app2", "healthcheck", {"test": ["CMD", "true"]}),
             ("app1", "mem_limit", "0"),
             ("app1", "cpus", 0),
+            ("app1", "logging", {}),
             ("app1", "privileged", True),
             ("app1", "network_mode", "host"),
             ("app1", "read_only", False),
@@ -61,6 +66,33 @@ class PolicyTests(unittest.TestCase):
                 files[0] = files[0].replace(old, new)
                 with self.assertRaises(ValueError):
                     validate(self.config, *files)
+
+    def test_apply_rejects_missing_or_stale_receipt(self):
+        from lab3.containers import manage
+
+        with tempfile.TemporaryDirectory() as directory:
+            envfile = Path(directory) / ".env"
+            envfile.touch()
+            receipt = Path(directory) / "passed.json"
+            with (
+                patch.object(manage, "ENV_FILE", envfile),
+                patch.object(manage, "RECEIPT", receipt),
+                patch.object(manage, "fingerprint", return_value="current"),
+                patch.object(manage, "check"),
+                patch.object(manage.Stack, "compose") as compose,
+            ):
+                with self.assertRaisesRegex(RuntimeError, "container-check"):
+                    manage.operate("up", None)
+                receipt.write_text(json.dumps({"fingerprint": "stale"}))
+                with self.assertRaisesRegex(RuntimeError, "container-check"):
+                    manage.operate("up", None)
+                compose.assert_not_called()
+
+    def test_rejects_later_root_override(self):
+        files = self.files.copy()
+        files[0] += "\nUSER root\n"
+        with self.assertRaises(ValueError):
+            validate(self.config, *files)
 
     def test_rejects_external_backend(self):
         self.config["networks"]["backend"]["internal"] = False

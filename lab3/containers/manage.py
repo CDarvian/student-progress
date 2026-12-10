@@ -162,6 +162,7 @@ def gate():
         raise RuntimeError("Python optimization is forbidden: assertions must remain enabled")
     RECEIPT.unlink(missing_ok=True)
     check()
+    checked_sources = fingerprint()
     run([os.sys.executable, "-m", "unittest", "lab3.containers.test_policy"], capture=False)
     if platform.system() != "Linux":
         raise RuntimeError("Full container-check must run on the Linux VM (not the macOS host)")
@@ -335,10 +336,12 @@ def gate():
                     f"progress-app:{project}-v2",
                 ]
             )
+    if fingerprint() != checked_sources:
+        raise RuntimeError("Sources/settings changed during container-check; repeat the gate")
     RECEIPT.write_text(
         json.dumps(
             {
-                "fingerprint": fingerprint(),
+                "fingerprint": checked_sources,
                 "platform": platform.platform(),
                 "passed": events,
                 "elapsed_seconds": round(time.time() - started, 1),

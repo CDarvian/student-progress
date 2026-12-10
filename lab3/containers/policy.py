@@ -10,6 +10,7 @@ ROOT = HERE.parents[1]
 SERVICES = {"db", "migrate", "app1", "app2", "nginx", "db-restore"}
 USERS = {"db": "999:999", "db-restore": "999:999", "nginx": "101:101"}
 COMMON = {
+    "logging",
     "image",
     "build",
     "user",
@@ -69,6 +70,11 @@ def validate(config, dockerfile, ignore, lock, nginx):
         require(service.get("cap_drop") == ["ALL"], f"{name}: capabilities")
         require(service.get("security_opt") == ["no-new-privileges:true"], f"{name}: privileges")
         require(service.get("pids_limit") == 128, f"{name}: PID limit")
+        require(
+            service.get("logging")
+            == {"driver": "json-file", "options": {"max-size": "10m", "max-file": "3"}},
+            f"{name}: bounded logs",
+        )
         require(service.get("stop_grace_period") == "25s", f"{name}: stop deadline")
         require(
             service.get("restart") == ("no" if name == "migrate" else "unless-stopped"),
@@ -150,6 +156,15 @@ def validate(config, dockerfile, ignore, lock, nginx):
                 f"{name}: startup order",
             )
             require(service["environment"].get("PGUSER") == "progress_app", f"{name}: DML role")
+    instructions = [
+        line.strip()
+        for line in dockerfile.splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    users = [line for line in instructions if line.startswith("USER ")]
+    require(users == ["USER 10001:10001"], "Dockerfile: exactly one unprivileged USER")
+    bases = [line for line in instructions if line.startswith("FROM ")]
+    require(len(bases) == 1, "Dockerfile: exactly one pinned base")
     require("latest" not in dockerfile.lower(), "Dockerfile: latest forbidden")
     require(
         bool(re.search(r"^FROM \S+:[0-9]\S*@sha256:[0-9a-f]{64}$", dockerfile, re.M)),
