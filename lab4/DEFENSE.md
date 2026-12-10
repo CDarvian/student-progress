@@ -174,7 +174,7 @@ done
 
 ```bash
 dc start app1
-sleep 8
+sleep 15
 for i in $(seq 1 12); do
   curl -fsS -D - -o /dev/null http://127.0.0.1:8080/api/health | tr -d '\r' | sed -n '/[Xx]-[Ii]nstance-[Ii][Dd]/p'
 done

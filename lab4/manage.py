@@ -363,7 +363,13 @@ def gate():
                 "migration and DML access work"
             )
             stack.compose("start", "app1", capture=False)
-            time.sleep(6)
+            deadline = time.monotonic() + 30
+            recovered_nodes = set()
+            while recovered_nodes != {"app1", "app2"}:
+                recovered_nodes.add(request(url + "/api/health")[1]["X-Instance-ID"])
+                if time.monotonic() >= deadline:
+                    raise RuntimeError("Restarted replica did not rejoin within 30s")
+                time.sleep(1)
             assert {request(url + "/api/health")[1]["X-Instance-ID"] for _ in range(12)} == {
                 "app1",
                 "app2",
