@@ -39,7 +39,7 @@ def create_app(settings=None):
         log.info("Application started")
         yield
 
-    app = FastAPI(title="Учёт успеваемости студентов", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="Учёт успеваемости студентов", version="0.3.0", lifespan=lifespan)
 
     def database():
         with connect(app.state.settings.database_url) as db:
@@ -112,7 +112,7 @@ def create_app(settings=None):
         try:
             with connect(app.state.settings.database_url) as db:
                 db.execute("SELECT 1").fetchone()
-            return {"status": "ok", "database": "ok", "version": "0.2.0"}
+            return {"status": "ok", "database": "ok", "version": "0.3.0"}
         except psycopg.Error:
             log.warning("Database health check failed")
             return JSONResponse({"status": "error", "database": "error"}, 503)
@@ -219,6 +219,8 @@ def create_app(settings=None):
             if row_id:
                 require_row(db, table, row_id)
             data = payload.model_dump(mode="json")
+            if table == "subjects" and row_id and "archived" not in payload.model_fields_set:
+                data.pop("archived")
             validate_record(db, table, data, user, row_id)
             if table == "grades":
                 data["author_id"] = user["id"]

@@ -152,3 +152,16 @@ def test_hashes_are_salted_and_password_is_checked():
     assert not verify_password("wrong", first)
     assert token_hash("a") == token_hash("a")
     assert token_hash("a") != token_hash("b")
+
+
+@pytest.mark.parametrize("user", [ADMIN, TEACHER])
+def test_archived_subject_blocks_grade_write(user):
+    with pytest.raises(HTTPException) as error:
+        validate_record(GradeDB(archived=True), "grades", payload(), user)
+    assert error.value.status_code == 409
+
+
+@pytest.mark.parametrize("archived", ["true", 1, None])
+def test_archive_status_is_strict_boolean(archived):
+    with pytest.raises(ValidationError):
+        Subject(name="Math", semester=1, group_id=1, teacher_id=7, archived=archived)

@@ -22,6 +22,8 @@ def check_subject_access(db, subject_id, user):
     subject = require_row(db, "subjects", subject_id)
     if user["role"] != "admin" and subject["teacher_id"] != user["id"]:
         raise HTTPException(403, "Вы не назначены преподавателем этой дисциплины")
+    if subject["archived"]:
+        raise HTTPException(409, "Дисциплина архивная; изменение оценок запрещено")
 
 
 def validate_record(db, table, data, user, row_id=None):
@@ -50,6 +52,8 @@ def validate_record(db, table, data, user, row_id=None):
     if table == "enrollments":
         student = require_row(db, "students", data["student_id"])
         subject = require_row(db, "subjects", data["subject_id"])
+        if subject["archived"]:
+            raise HTTPException(409, "Нельзя записывать студента на архивную дисциплину")
         if student["group_id"] != subject["group_id"]:
             raise HTTPException(409, "Студент и дисциплина должны относиться к одной группе")
         if (
