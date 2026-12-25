@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 git config --global --add safe.directory "$PWD"
+git config --global --add safe.directory "$PWD/.git"
 bash lab3/scripts/setup.sh --dependencies-only
 printf '\nПроверка оформления и безопасности\n'
 make lint sast check
