@@ -22,10 +22,8 @@ printf '\nПовторная проверка приложения на Python 3
   git clone --quiet --no-hardlinks "$source_dir" /tmp/progress314
   cd /tmp/progress314
   uv python install 3.14
-  mkdir /tmp/python314-bin
-  ln -s "$(uv python find 3.14)" /tmp/python314-bin/python3
-  export PATH="/tmp/python314-bin:$PATH"
-  bash lab3/scripts/setup.sh --dependencies-only
+  uv venv --python "$(uv python find --managed-python 3.14)" .venv
+  uv pip install --python .venv/bin/python -r lab3/requirements.txt
   trap 'mkdir -p "$source_dir/lab3/reports/python314"; cp -r lab3/reports/. "$source_dir/lab3/reports/python314/"' EXIT
   make verify
 )
