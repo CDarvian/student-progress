@@ -1,0 +1,48 @@
+name: vedomost
+x-app: &app
+  image: ${IMAGE:?}:${REVISION:?}
+  environment: &env
+    PGHOST: db
+    PGDATABASE: progress
+    PGUSER: progress_app
+    PGPASSWORD: ${APP_DB_PASSWORD:?}
+    ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
+    APP_REVISION: ${REVISION:?}
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  mem_limit: 256m
+services:
+  db:
+    image: postgres:16.16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      POSTGRES_DB: progress
+      POSTGRES_USER: progress_owner
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes: [dbdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U progress_owner -d progress]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  migrate:
+    <<: *app
+    command: [python, -m, lab4.runtime, migrate]
+    environment:
+      <<: *env
+      PGUSER: progress_owner
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?}
+    depends_on:
+      db: {condition: service_healthy}
+  app:
+    <<: *app
+    restart: unless-stopped
+    ports: ['127.0.0.1:${HTTP_PORT:-8080}:8000']
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+volumes:
+  dbdata: {}

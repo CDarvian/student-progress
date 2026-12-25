@@ -1,0 +1,38 @@
+name: Настройка Linux
+on:
+  workflow_dispatch:
+    inputs:
+      target: {type: choice, options: [test, staging], required: true}
+      revision: {description: 'SHA для первого запуска', required: true}
+permissions: {contents: read}
+jobs:
+  configure:
+    if: github.ref == 'refs/heads/main'
+    environment: ${{ inputs.target }}
+    runs-on: ubuntu-24.04
+    concurrency: ${{ inputs.target }}-release
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -m venv ~/ansible-env
+          source ~/ansible-env/bin/activate
+          pip install ansible-core==2.18.6
+          echo "$HOME/ansible-env/bin" >> "$GITHUB_PATH"
+          ansible-galaxy collection install -r lab7/collections.yml
+      - name: Настроить ВМ и проверить версию
+        env:
+          TARGET: ${{ inputs.target }}
+          REVISION: ${{ inputs.revision }}
+          KEY: ${{ secrets.INFRA_KEY }}
+          HOST_KEYS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          SETTINGS: ${{ secrets.INFRA_VARS_JSON }}
+          HOST: ${{ vars.DEPLOY_HOST }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$HOST_KEYS" > ~/.ssh/known_hosts
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/key"
+          printf '%s\n' "$SETTINGS" > "$RUNNER_TEMP/settings.json"
+          ansible-playbook -i lab7/inventory.yml lab7/site.yml --limit "$TARGET" \
+            --private-key "$RUNNER_TEMP/key" -e @"$RUNNER_TEMP/settings.json" \
+            -e "initial_revision=$REVISION ansible_host=$HOST"

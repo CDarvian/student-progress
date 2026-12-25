@@ -1,0 +1,7 @@
+{
+  "admin_password": "<пароль администратора приложения>",
+  "db_password": "<пароль владельца базы>",
+  "app_db_password": "<пароль роли приложения>",
+  "grafana_password": "<пароль Grafana>",
+  "deploy_public_key": "<открытый ключ пользователя release>"
+}

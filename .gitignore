@@ -34,3 +34,7 @@ lab3/backups/
 # Lab 4 local evidence and backups
 lab4/reports/
 lab4/backups/
+
+.ci-scan/
+lab7/vars.private.*
+lab8/results/

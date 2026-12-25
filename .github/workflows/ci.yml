@@ -1,49 +1,53 @@
-name: Checks
-on:
-  push:
-    branches: [main, develop, 'feature/**', 'release/**', 'hotfix/**']
-  pull_request:
+name: Проверка и выпуск
+on: [push, pull_request]
 permissions:
   contents: read
 jobs:
-  test:
+  verify:
     runs-on: ubuntu-24.04
-    strategy:
-      matrix:
-        python-version: ['3.12', '3.14']
-    services:
-      postgres:
-        image: postgres:16.16
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: ci-only-disposable-password
-          POSTGRES_DB: progress_lab3_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      TEST_DATABASE_URL: postgresql://postgres:ci-only-disposable-password@127.0.0.1:5432/progress_lab3_test
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+        with: {persist-credentials: false}
+      - uses: actions/cache@v4
         with:
-          python-version: ${{ matrix.python-version }}
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Select PostgreSQL 16 client tools
+          path: ~/pip-cache
+          key: pip-linux-${{ hashFiles('lab3/requirements.lock') }}
+      - name: Запустить отдельный Docker
         run: |
-          sudo apt-get update
-          sudo apt-get install -y postgresql-client-16
-          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
-      - run: bash lab3/scripts/setup.sh --dependencies-only
-      - run: make verify
+          mkdir -p ~/pip-cache
+          docker run -d --privileged --name lab-dind -e DOCKER_TLS_CERTDIR= \
+            -v "$PWD:$PWD" -v "$HOME/pip-cache:/pip-cache" docker:27.5.1-dind \
+            dockerd --host=unix:///var/run/docker.sock
+          for i in {1..60}; do docker exec lab-dind docker info >/dev/null 2>&1 && break; sleep 1; done
+          docker exec -w "$PWD" lab-dind docker build -f lab5/Dockerfile -t lab-check lab5
+      - name: Проверить код, БД и образ внутри DinD
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker exec lab-dind docker run --rm --network host -w "$PWD" \
+            -v "$PWD:$PWD" -v /pip-cache:/root/.cache/pip \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -e GIT_SHA="$GITHUB_SHA" -e IMAGE="$image" lab-check bash lab5/check.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: lab3-reports-${{ matrix.python-version }}
-          path: lab3/reports/
+          name: verification
+          path: |
+            lab3/reports
+            lab4/reports
+      - name: Опубликовать проверенный образ
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$TOKEN" | docker exec -i lab-dind docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker exec lab-dind docker push "ghcr.io/${GITHUB_REPOSITORY,,}:$GITHUB_SHA"
+  deploy:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/deploy.yml
+    with:
+      revision: ${{ github.sha }}
+    secrets: inherit

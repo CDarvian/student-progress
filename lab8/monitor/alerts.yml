@@ -1,0 +1,9 @@
+groups:
+  - name: journal
+    rules:
+      - alert: JournalUnavailable
+        expr: up{job="journal"} == 0 or progress_database_up == 0
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: Проверьте приложение и подключение к PostgreSQL

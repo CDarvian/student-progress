@@ -25,6 +25,8 @@ sudo bash scripts/init_db.sh
 sudo -u postgres psql -d postgres
 ```
 
+Для миграций подготовьте доступ владельца схемы и укажите его строку подключения в MIGRATION_DATABASE_URL в .env. Для HTTP используйте роль vedomost_app. Порядок подготовки описан в lab3/README.md.
+
 Внутри psql задайте реальный пароль роли интерактивно:
 
 ```text
@@ -51,7 +53,7 @@ python -c "import secrets; print(secrets.token_urlsafe(18))"
 `DATABASE_URL`, параметр `DATABASE_PATH` больше не используется.
 
 ```bash
-python -m scripts.bootstrap_admin
+make migrate
 python run.py
 ```
 
@@ -154,3 +156,7 @@ make run
 
 Контейнерное окружение и автоматическая проверка: [lab4/README.md](lab4/README.md).
 Подробная инструкция защиты на Linux VM: [lab4/DEFENSE.md](lab4/DEFENSE.md).
+
+## Лабораторные работы 5–8
+
+[CI и публикация образа](lab5/README.md) · [выпуск на стенд](lab6/README.md) · [настройка ВМ](lab7/README.md) · [метрики и разбор сбоя](lab8/README.md).

@@ -43,7 +43,7 @@
 ## Общие проверки проекта
 
 [Checks Python 3.12/3.14: success](https://github.com/CDarvian/student-progress/actions/runs/48672758513).
-Локально `make verify` после переноса: **79 passed**, без skip/xfail,
+Локально `make verify` после переноса: 72 тестовых случая приложения и БД. Ещё 7 тестов политики контейнеров запускает отдельная команда make container-policy. Итого 79 случаев в двух наборах,
 branch coverage **96,69%** при обязательном пороге 80%; Ruff, Bandit,
 проверка репозитория и JavaScript прошли. Четыре контрольные мутации — **4/4 KILLED**.
 `make container-policy` — **7 тестов**, включая множество отрицательных конфигураций.
