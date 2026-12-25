@@ -1,0 +1,202 @@
+{
+  "uid": "journal",
+  "title": "Ведомость",
+  "schemaVersion": 40,
+  "version": 1,
+  "refresh": "10s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Доступность приложения",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "journal-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"journal\"}"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Подключение к БД",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "journal-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "progress_database_up"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Запросы в секунду",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "journal-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(progress_requests_total[2m])"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Ошибки сервера в секунду",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "journal-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(progress_errors_total[2m])"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 7,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Среднее время ответа, с",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "journal-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(progress_request_seconds_total[2m]) / clamp_min(rate(progress_requests_total[2m]), 0.000001)"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Оценки в журнале",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "journal-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "progress_grades"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Доля занятого CPU",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "journal-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[2m]))"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Доступная память, байты",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "journal-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "node_memory_MemAvailable_bytes"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 21,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Свободное место на корневом разделе, байты",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "journal-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "node_filesystem_avail_bytes{mountpoint=\"/\"}"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 12,
+        "h": 7
+      }
+    }
+  ]
+}

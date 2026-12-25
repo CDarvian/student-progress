@@ -29,7 +29,7 @@
 | Функция | Автоматические сценарии |
 | --- | --- |
 | Ф-01: вход/сессия/выход | test_health_and_authentication, test_cookie_csrf_logout_and_password_storage, test_session_expiry |
-| Ф-02: пользователи | records fixture, test_teacher_permissions; отказ преподавателю в создании пользователя |
+| Ф-02: пользователи | успешный POST /api/users с кодом 201 в фикстуре records при запуске test_teacher_permissions; отказ преподавателю в создании пользователя |
 | Ф-03: CRUD и связи | test_crud_integrity_and_validation, test_enrollment_group_and_transfer_rules |
 | Ф-04: оценки и права | test_teacher_permissions, test_retake_sequence_and_history |
 | Ф-05: поля и история | test_future_date_and_max_attempt, test_retake_sequence_and_history, unit-границы |

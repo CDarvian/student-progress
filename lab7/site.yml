@@ -1,0 +1,131 @@
+- name: Подготовить сервер ведомости
+  hosts: all
+  become: true
+  tasks:
+    - name: Проверить параметры до изменения сервера
+      ansible.builtin.assert:
+        that:
+          - ansible_distribution == 'Ubuntu'
+          - ansible_distribution_version == '24.04'
+          - initial_revision is match('^[a-f0-9]{40}$')
+          - admin_password is match('^[a-zA-Z0-9_-]{16,}$')
+          - db_password is match('^[a-zA-Z0-9_-]{16,}$')
+          - app_db_password is match('^[a-zA-Z0-9_-]{16,}$')
+          - grafana_password is match('^[a-zA-Z0-9_-]{16,}$')
+          - deploy_public_key is match('^ssh-ed25519 ')
+      no_log: true
+    - name: Установить пакеты стенда
+      ansible.builtin.apt:
+        name: [docker.io, docker-compose-v2, openssh-server, ufw, sudo, curl]
+        update_cache: true
+        cache_valid_time: 3600
+    - name: Включить Docker
+      ansible.builtin.service: {name: docker, enabled: true, state: started}
+    - name: Разрешить SSH для администрирования
+      community.general.ufw: {rule: allow, port: '22', proto: tcp}
+    - name: Закрыть остальные входящие подключения
+      community.general.ufw: {state: enabled, direction: incoming, policy: deny}
+    - name: Создать пользователя выпуска
+      ansible.builtin.user: {name: release, shell: /bin/bash, create_home: true}
+    - name: Создать каталоги сервиса
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        mode: '0755'
+      loop: [/opt/vedomost-release, /opt/vedomost-monitor]
+    - name: Установить файлы выпуска
+      ansible.builtin.copy:
+        src: "../lab6/{{ item }}"
+        dest: "/opt/vedomost-release/{{ item }}"
+        owner: root
+        mode: "{{ '0755' if item.endswith('.sh') else '0644' }}"
+      loop: [compose.yaml, deploy.sh, smoke.py, ssh-deploy.sh]
+      register: release_files
+    - name: Разрешить пользователю выпуска одну команду sudo
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/vedomost-release
+        mode: '0440'
+        content: "release ALL=(root) NOPASSWD: /opt/vedomost-release/deploy.sh *\n"
+        validate: /usr/sbin/visudo -cf %s
+    - name: Установить ключ CI с ограниченной командой
+      ansible.posix.authorized_key:
+        user: release
+        key: "{{ deploy_public_key }}"
+        exclusive: true
+        key_options: 'restrict,command="/opt/vedomost-release/ssh-deploy.sh"'
+    - name: Настроить SSH пользователя выпуска
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/60-vedomost.conf
+        content: |
+          Match User release
+              AuthenticationMethods publickey
+              AllowTcpForwarding no
+              PermitTTY no
+          Match all
+        mode: '0644'
+        validate: /usr/sbin/sshd -t -f %s
+      notify: Перезагрузить настройки SSH
+    - name: Записать настройки приложения
+      ansible.builtin.template:
+        src: release.env.j2
+        dest: /opt/vedomost-release/.env
+        mode: '0600'
+      no_log: true
+      register: release_settings
+    - name: Подготовить каталог доступа к реестру
+      ansible.builtin.file: {path: /root/.docker, state: directory, mode: '0700'}
+      when: registry_token is defined
+    - name: Установить доступ к закрытому GHCR на выделенной ВМ
+      ansible.builtin.copy:
+        dest: /root/.docker/config.json
+        mode: '0600'
+        content: "{{ {'auths': {'ghcr.io': {'auth': (registry_user ~ ':' ~ registry_token) | b64encode}}} | to_json }}"
+      no_log: true
+      when: registry_token is defined
+    - name: Узнать установленную версию
+      ansible.builtin.stat: {path: /opt/vedomost-release/current}
+      register: installed
+    - name: Прочитать SHA текущего выпуска
+      ansible.builtin.slurp: {src: /opt/vedomost-release/current}
+      when: installed.stat.exists
+      register: revision_file
+    - name: Выбрать образ для машины
+      ansible.builtin.set_fact:
+        active_revision: "{{ (revision_file.content | b64decode | trim) if installed.stat.exists else initial_revision }}"
+    - name: Проверить службу перед применением
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ http_port }}/api/health"
+        timeout: 4
+      failed_when: false
+      register: current_health
+    - name: Применить настройки и запустить указанную версию
+      ansible.builtin.command:
+        argv: [/opt/vedomost-release/deploy.sh, "{{ active_revision }}"]
+      when: not installed.stat.exists or release_settings.changed or release_files.changed or current_health.status != 200
+    - name: Проверить состояние приложения
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ http_port }}/api/version"
+        return_content: true
+      register: version
+      failed_when: version.status != 200 or version.json.revision != active_revision
+    - name: Скопировать конфигурацию мониторинга
+      ansible.builtin.copy:
+        src: ../lab8/monitor/
+        dest: /opt/vedomost-monitor/
+        mode: preserve
+      register: monitor_files
+    - name: Передать настройки Grafana
+      ansible.builtin.copy:
+        dest: /opt/vedomost-monitor/.env
+        mode: '0600'
+        content: "GRAFANA_PASSWORD={{ grafana_password }}\nDASHBOARD_PORT={{ dashboard_port }}\n"
+      no_log: true
+    - name: Запустить наблюдение
+      community.docker.docker_compose_v2:
+        project_src: /opt/vedomost-monitor
+        state: present
+        recreate: "{{ 'always' if monitor_files.changed else 'auto' }}"
+  handlers:
+    - name: Перезагрузить настройки SSH
+      ansible.builtin.service: {name: ssh, state: reloaded}

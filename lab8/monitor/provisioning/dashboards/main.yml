@@ -1,0 +1,5 @@
+apiVersion: 1
+providers:
+  - name: journal
+    type: file
+    options: {path: /var/lib/vedomost-dashboards}

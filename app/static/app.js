@@ -73,6 +73,7 @@ function toast(message, bad = false) {
   toast.timer = setTimeout(() => (t.hidden = true), 4500);
 }
 function showLogin() {
+  current = "overview";
   user = null;
   csrf = "";
   $("#workspace").hidden = true;
@@ -468,13 +469,15 @@ $("#logout").onclick = async () => {
 let reportSerial = 0;
 function renderReport() {
   $("#content").innerHTML =
-    `<div class="toolbar"><select id="report-group" aria-label="Группа ведомости"><option value="">Все группы</option>${data.groups.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join("")}</select><select id="report-semester" aria-label="Семестр ведомости"><option value="">Все семестры</option>${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1} семестр</option>`).join("")}</select></div><section class="panel"><div class="panel-head"><h2>Результаты обучения</h2><span id="report-count" class="badge neutral"></span></div><div class="table-wrap"><table><thead><tr><th>СТУДЕНТ</th><th>ГРУППА</th><th>ДИСЦИПЛИНА</th><th>СЕМЕСТР</th><th>СРЕДНИЙ БАЛЛ</th><th>ВИДОВ С ОЦЕНКОЙ</th><th>ДОЛГИ</th></tr></thead><tbody id="report-rows"></tbody></table></div></section><div class="note"><b>Как считается ведомость.</b> Для каждого вида аттестации учитывается последняя попытка. Средний балл — среднее этих оценок; долг — последняя оценка «2». Отсутствие оценок показано отдельно и не считается нулём.</div>`;
+    `<div class="toolbar"><select id="report-group" aria-label="Группа ведомости"><option value="">Все группы</option>${data.groups.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join("")}</select><select id="report-semester" aria-label="Семестр ведомости"><option value="">Все семестры</option>${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1} семестр</option>`).join("")}</select><label><input id="debts-only" type="checkbox"> Только с долгами</label></div><section class="panel"><div class="panel-head"><h2>Результаты обучения</h2><span id="report-count" class="badge neutral"></span></div><div class="table-wrap"><table><thead><tr><th>СТУДЕНТ</th><th>ГРУППА</th><th>ДИСЦИПЛИНА</th><th>СЕМЕСТР</th><th>СРЕДНИЙ БАЛЛ</th><th>ВИДОВ С ОЦЕНКОЙ</th><th>ДОЛГИ</th></tr></thead><tbody id="report-rows"></tbody></table></div></section><div class="note"><b>Как считается ведомость.</b> Для каждого вида аттестации учитывается последняя попытка. Средний балл — среднее этих оценок; долг — последняя оценка «2». Отсутствие оценок показано отдельно и не считается нулём.</div>`;
+  $("#debts-only").onchange = loadReport;
   $("#report-group").onchange = $("#report-semester").onchange = loadReport;
   loadReport();
 }
 async function loadReport() {
   const serial = ++reportSerial,
     params = new URLSearchParams();
+  if ($("#debts-only").checked) params.set("debts_only", "true");
   if ($("#report-group").value)
     params.set("group_id", $("#report-group").value);
   if ($("#report-semester").value)

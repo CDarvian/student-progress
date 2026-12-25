@@ -1,0 +1,19 @@
+all:
+  children:
+    staging:
+      hosts:
+        stage01:
+          ansible_host: staging.example.invalid
+      vars:
+        http_port: 8080
+        dashboard_port: 3000
+    test:
+      hosts:
+        test01:
+          ansible_host: test.example.invalid
+      vars:
+        http_port: 8081
+        dashboard_port: 3001
+  vars:
+    ansible_user: labadmin
+    image: ghcr.io/cdarvian/student-progress

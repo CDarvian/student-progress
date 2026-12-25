@@ -1,4 +1,5 @@
 import logging
+import os
 import secrets
 import time
 import uuid
@@ -8,13 +9,14 @@ from pathlib import Path
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from psycopg import sql
 
 from app import schemas
 from app.config import Settings
 from app.database import connect
+from app.monitoring import JsonLog, Metrics
 from app.reports import progress_report
 from app.security import hash_password, token_hash, verify_password
 from app.services import admin_only, check_subject_access, require_row, validate_record
@@ -35,11 +37,16 @@ def create_app(settings=None):
     async def lifespan(app):
         cfg = settings or Settings.load()
         app.state.settings = cfg
-        logging.basicConfig(level=cfg.log_level, format="%(asctime)s %(levelname)s %(message)s")
+        handler = logging.StreamHandler()
+        handler.setFormatter(JsonLog())
+        log.handlers = [handler]
+        log.setLevel(cfg.log_level)
         log.info("Application started")
         yield
 
     app = FastAPI(title="Учёт успеваемости студентов", version="0.3.0", lifespan=lifespan)
+
+    metrics = Metrics()
 
     def database():
         with connect(app.state.settings.database_url) as db:
@@ -68,23 +75,33 @@ def create_app(settings=None):
             response = await call_next(request)
         except Exception:
             log.exception(
-                "request_id=%s method=%s path=%s unhandled_error",
-                request_id,
-                request.method,
-                request.url.path,
+                "unhandled_error",
+                extra={
+                    "request_id": request_id,
+                    "route": getattr(request.scope.get("route"), "path", "unknown"),
+                    "method": request.method,
+                    "status": 500,
+                },
             )
             response = JSONResponse({"detail": "Внутренняя ошибка", "request_id": request_id}, 500)
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "same-origin"
         response.headers["Cache-Control"] = "no-store"
+        route = getattr(request.scope.get("route"), "path", "unknown")
+        if route != "/metrics":
+            metrics.observe(response.status_code, started)
         log.info(
-            "request_id=%s method=%s path=%s status=%s duration_ms=%.1f",
-            request_id,
-            request.method,
-            request.url.path,
+            "http_request status=%s",
             response.status_code,
-            (time.monotonic() - started) * 1000,
+            extra={
+                "event": "http_request",
+                "route": route,
+                "status": response.status_code,
+                "request_id": request_id,
+                "method": request.method,
+                "duration_ms": round((time.monotonic() - started) * 1000, 1),
+            },
         )
         return response
 
@@ -106,6 +123,20 @@ def create_app(settings=None):
             },
             422,
         )
+
+    @app.get("/api/version", tags=["service"])
+    def version():
+        return {"revision": os.getenv("APP_REVISION", "local")}
+
+    @app.get("/metrics", include_in_schema=False)
+    def metric_values():
+        try:
+            with connect(app.state.settings.database_url) as db:
+                grades = db.execute("SELECT COUNT(*) AS n FROM grades").fetchone()["n"]
+            body = metrics.render(True, grades)
+        except psycopg.Error:
+            body = metrics.render(False, 0)
+        return PlainTextResponse(body)
 
     @app.get("/api/health", tags=["service"])
     def health():
@@ -194,12 +225,14 @@ def create_app(settings=None):
     def report(
         group_id: int | None = Query(default=None, gt=0),
         semester: int | None = Query(default=None, ge=1, le=12),
+        debts_only: bool = False,
         user=Depends(current_user),
         db=Depends(database),
     ):
         if group_id is not None:
             require_row(db, "groups", group_id)
-        return progress_report(db, group_id, semester)
+        rows = progress_report(db, group_id, semester)
+        return [row for row in rows if row["debt_count"]] if debts_only else rows
 
     def register_resource(table, model):
         def list_rows(user=Depends(current_user), db=Depends(database)):
